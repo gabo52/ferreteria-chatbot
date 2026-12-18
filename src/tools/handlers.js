@@ -47,22 +47,15 @@ const issuesForModel = (error) =>
  * @param {object} deps
  * @param {{ search(consulta: string): Promise<object> }} deps.knowledge
  * @param {{ consultarProductos, prepararPedido, registrarPedido }} deps.orders
- * @param {{ add(userId: number, pregunta: string): Promise<void> }} deps.pendingQuestions
  * @param {object} [deps.logger]
+ *
+ * Nota: las preguntas sin respuesta NO se guardan aquí, sino cuando la respuesta
+ * final del bot contiene la frase de "sin información" (servicio de chat). Así se
+ * cubren también los resultados irrelevantes que superan el umbral.
  */
-export function createToolExecutor({ knowledge, orders, pendingQuestions, logger }) {
+export function createToolExecutor({ knowledge, orders, logger }) {
   const handlers = {
-    async buscar_informacion({ consulta }, ctx) {
-      const resultado = await knowledge.search(consulta);
-      if (!resultado.encontrado) {
-        // Se guarda la pregunta ORIGINAL del cliente (no la reformulación del modelo).
-        // Es secundario: si falla, se registra en el log pero no se pierde la respuesta.
-        await pendingQuestions.add(ctx.userId, ctx.userMessage ?? consulta).catch((error) => {
-          logger?.warn({ message: error.message }, 'no se pudo guardar la pregunta pendiente');
-        });
-      }
-      return resultado;
-    },
+    buscar_informacion: ({ consulta }) => knowledge.search(consulta),
     consultar_productos: ({ productos }) => orders.consultarProductos(productos),
     preparar_pedido: ({ cliente, productos }, ctx) => orders.prepararPedido({ userId: ctx.userId, cliente, productos }),
     registrar_pedido: ({ cliente, productos }, ctx) =>

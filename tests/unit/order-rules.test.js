@@ -4,6 +4,7 @@ import {
   buildResumen,
   diffCliente,
   isExpired,
+  pendingSummary,
   mergeItems,
   pluralUnidad,
   sameItems,
@@ -123,6 +124,24 @@ describe('isExpired', () => {
     const borrador = { expires_at: '2026-12-18T10:30:00.000Z' };
     assert.equal(isExpired(borrador, new Date('2026-12-18T10:29:59.999Z')), false);
     assert.equal(isExpired(borrador, new Date('2026-12-18T10:30:00.000Z')), true);
+  });
+
+  test('pendingSummary: solo borradores vigentes cuyo resumen ya se mostró', () => {
+    const ahora = new Date('2026-12-18T10:00:00Z');
+    const b = {
+      draft_id: 'd1',
+      items: [{ nombre: 'Foco', unidad: 'unidad', cantidad: 2, precio_centimos: 790, subtotal_centimos: 1580 }],
+      total_centimos: 1580,
+      cliente: { nombre: 'Ana Pérez', celular: '987654321', direccion: 'Av. Lima 123' },
+      expires_at: '2026-12-18T10:30:00Z',
+      resumen_msg_id: 1000,
+    };
+    const p = pendingSummary(b, ahora);
+    assert.equal(p.draft_id, 'd1');
+    assert.match(p.resumen_texto, /Total: S\/ 15\.80/);
+    assert.equal(pendingSummary({ ...b, resumen_msg_id: null }, ahora), null, 'nunca mostrado');
+    assert.equal(pendingSummary(b, new Date('2026-12-18T11:00:00Z')), null, 'vencido');
+    assert.equal(pendingSummary(null, ahora), null);
   });
 
   test('sin fecha o con fecha inválida: vencido (antes nunca vencía)', () => {

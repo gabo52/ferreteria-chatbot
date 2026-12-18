@@ -17,7 +17,8 @@
     "db:reset": "node scripts/db/setup.js --reset",
     "kb:ingest": "node scripts/kb/ingest.js",
     "kb:search": "node scripts/kb/search.js",
-    "kb:calibrate": "node scripts/kb/calibrate.js"
+    "kb:calibrate": "node scripts/kb/calibrate.js",
+    "prompt:probe": "node scripts/prompt-probe.js"
   },
   "license": "UNLICENSED",
   "dependencies": {

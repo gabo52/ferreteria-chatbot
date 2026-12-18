@@ -15,7 +15,8 @@
 
 const cliente = {
   type: 'object',
-  description: 'Datos de entrega que el cliente dio en la conversación. No inventar ni completar datos faltantes.',
+  description:
+    'Datos de entrega que el cliente dio o aceptó en esta conversación (incluidos los de su pedido anterior si los aceptó). No inventar ni completar datos faltantes.',
   properties: {
     nombre: { type: 'string', description: 'Nombre y apellido del cliente.' },
     celular: { type: 'string', description: 'Celular tal como lo escribió el cliente.' },

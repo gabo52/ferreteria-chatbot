@@ -29,6 +29,12 @@ export function escapeLike(text) {
 
 export function createProductsRepository(db) {
   return {
+    /** Nombres del catálogo activo (para el contexto del modelo; sin precio ni stock). */
+    async listActiveNames() {
+      const [rows] = await db.query('SELECT nombre FROM products WHERE activo = 1 ORDER BY id');
+      return rows.map((r) => r.nombre);
+    },
+
     /** Coincidencia exacta de nombre (sin tildes ni mayúsculas). */
     async findByExactName(nombre) {
       const [rows] = await db.query(`SELECT ${COLUMNS} FROM products WHERE activo = 1 AND nombre = ?`, [nombre]);

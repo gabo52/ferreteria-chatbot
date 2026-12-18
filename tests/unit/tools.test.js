@@ -51,7 +51,7 @@ describe('definiciones de herramientas', () => {
 
 /** Ejecutor con servicios falsos que registran cómo fueron llamados. */
 function executor({ encontrado = true, falla = false } = {}) {
-  const calls = { search: [], pending: [], consultar: [], preparar: [], registrar: [] };
+  const calls = { search: [], consultar: [], preparar: [], registrar: [] };
   const exec = createToolExecutor({
     knowledge: {
       search: async (q) => {
@@ -65,7 +65,6 @@ function executor({ encontrado = true, falla = false } = {}) {
       prepararPedido: async (a) => (calls.preparar.push(a), { ok: true, draft_id: 'd1' }),
       registrarPedido: async (a) => (calls.registrar.push(a), { ok: false, motivo: 'CONFIRMACION_PENDIENTE' }),
     },
-    pendingQuestions: { add: async (userId, q) => calls.pending.push([userId, q]) },
   });
   return { exec, calls };
 }
@@ -128,16 +127,11 @@ describe('createToolExecutor', () => {
     assert.equal(r.result.motivo, 'CONFIRMACION_PENDIENTE');
   });
 
-  test('buscar_informacion sin resultados guarda la pregunta ORIGINAL del cliente', async () => {
+  test('buscar_informacion devuelve el resultado tal cual (las preguntas pendientes las guarda el chat)', async () => {
     const { exec, calls } = executor({ encontrado: false });
-    await exec.execute('buscar_informacion', JSON.stringify({ consulta: 'costo delivery Surco' }), ctx);
-    assert.deepEqual(calls.pending, [[7, '¿cuánto cuesta el delivery a Surco?']]);
-  });
-
-  test('buscar_informacion con resultados no guarda nada', async () => {
-    const { exec, calls } = executor({ encontrado: true });
-    await exec.execute('buscar_informacion', JSON.stringify({ consulta: 'horario' }), ctx);
-    assert.equal(calls.pending.length, 0);
+    const r = await exec.execute('buscar_informacion', JSON.stringify({ consulta: 'costo delivery Surco' }), ctx);
+    assert.deepEqual(calls.search, ['costo delivery Surco']);
+    assert.equal(r.result.encontrado, false);
   });
 
   test('si un servicio falla, el modelo recibe SERVICIO_NO_DISPONIBLE y nada se rompe', async () => {
@@ -146,17 +140,6 @@ describe('createToolExecutor', () => {
     assert.equal(r.ok, false);
     assert.equal(r.result.error, 'SERVICIO_NO_DISPONIBLE');
     assert.doesNotMatch(JSON.stringify(r.result), /Qdrant caído/, 'no filtra el detalle interno');
-  });
-
-  test('si guardar la pregunta pendiente falla, igual se devuelve la búsqueda', async () => {
-    const exec = createToolExecutor({
-      knowledge: { search: async () => ({ encontrado: false, mejorPuntaje: 0.2, resultados: [] }) },
-      orders: {},
-      pendingQuestions: { add: async () => { throw new Error('MySQL caído'); } },
-    });
-    const r = await exec.execute('buscar_informacion', JSON.stringify({ consulta: 'estacionamiento' }), ctx);
-    assert.equal(r.ok, true);
-    assert.equal(r.result.encontrado, false);
   });
 
   test('el rastro incluye nombre, resultado y milisegundos', async () => {

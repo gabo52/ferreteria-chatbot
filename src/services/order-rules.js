@@ -11,7 +11,8 @@ import { normalize } from './product-matching.js';
  * BD, consultarProductos...) en español, igual que el negocio y las tablas.
  */
 
-export const LIMITS = Object.freeze({ maxLines: 20, maxQuantity: 999 });
+// maxQuantity es un tope técnico contra números absurdos; el límite real lo pone el stock.
+export const LIMITS = Object.freeze({ maxLines: 20, maxQuantity: 10_000 });
 
 const collapseSpaces = (text) => String(text ?? '').trim().replace(/\s+/g, ' ');
 
@@ -113,4 +114,17 @@ export function buildResumen({ items, totalCentimos, cliente }) {
 /** ¿El borrador ya venció? Una fecha ausente o inválida cuenta como vencida. */
 export function isExpired(borrador, ahora) {
   return !(new Date(borrador?.expires_at).getTime() > ahora.getTime());
+}
+
+/**
+ * Pedido pendiente para el ciclo del modelo: vigente y con su resumen ya mostrado en un
+ * turno anterior. Su resumen_texto es idéntico al que devolvió preparar_pedido (mismo
+ * buildResumen con los mismos datos). null si no hay borrador, venció o nunca se mostró.
+ */
+export function pendingSummary(borrador, ahora) {
+  if (!borrador || borrador.resumen_msg_id == null || isExpired(borrador, ahora)) return null;
+  return {
+    draft_id: borrador.draft_id,
+    resumen_texto: buildResumen({ items: borrador.items, totalCentimos: borrador.total_centimos, cliente: borrador.cliente }),
+  };
 }

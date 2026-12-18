@@ -111,9 +111,9 @@ describe('prepararPedido', () => {
     const r2 = await service.prepararPedido({
       userId,
       cliente: CLIENTE,
-      productos: [{ nombre: 'cemento', cantidad: 999 }, { nombre: 'cemento portland', cantidad: 999 }],
+      productos: [{ nombre: 'cemento', cantidad: 10_000 }, { nombre: 'cemento portland', cantidad: 10_000 }],
     });
-    assert.ok(r2.errores.some((e) => /máximo 999/.test(e.problema)), 'la suma de líneas también respeta el máximo');
+    assert.ok(r2.errores.some((e) => /máximo 10000/.test(e.problema)), 'la suma de líneas también respeta el tope');
   });
 
   test('marcarResumenMostrado no marca un borrador que ya fue reemplazado', async () => {
