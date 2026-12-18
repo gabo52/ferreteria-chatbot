@@ -13,7 +13,7 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
 import { getConfig } from '../../src/config/env.js';
-import { buildConnectionOptions, SET_UTC_SQL } from '../../src/adapters/mysql/pool.js';
+import { buildConnectionOptions, SESSION_SETUP_SQL } from '../../src/adapters/mysql/pool.js';
 import { loadProducts } from './products-data.js';
 
 const SCHEMA_PATH = fileURLToPath(new URL('./schema.sql', import.meta.url));
@@ -37,7 +37,7 @@ const connection = await mysql.createConnection({
 });
 
 try {
-  await connection.query(SET_UTC_SQL);
+  await connection.query(SESSION_SETUP_SQL);
 
   if (reset) {
     for (const table of TABLES_DROP_ORDER) await connection.query(`DROP TABLE IF EXISTS ${table}`);

@@ -47,6 +47,35 @@ export function createProductsRepository(db) {
     },
 
     /**
+     * Bloquea las filas hasta el fin de la transacción (SELECT ... FOR UPDATE).
+     * SIEMPRE en orden ascendente de id: si dos transacciones bloquean productos en
+     * el mismo orden, no pueden quedar esperándose mutuamente (deadlock).
+     * Incluye inactivos: quien llama decide qué hacer con ellos.
+     */
+    async lockForUpdate(ids) {
+      if (!ids.length) return [];
+      const ordenados = [...new Set(ids)].sort((a, b) => a - b);
+      const [rows] = await db.query(
+        `SELECT ${COLUMNS}, activo FROM products WHERE id IN (?) ORDER BY id FOR UPDATE`,
+        [ordenados],
+      );
+      return rows.map((row) => ({ ...toProduct(row), activo: row.activo === 1 }));
+    },
+
+    /**
+     * Descuento CONDICIONAL: solo si alcanza el stock. Devuelve las filas afectadas
+     * (1 = descontado, 0 = no alcanzaba). Es la segunda barrera tras el FOR UPDATE;
+     * la tercera es el CHECK (stock >= 0) de la tabla.
+     */
+    async decrementStock(id, cantidad) {
+      const [result] = await db.query(
+        'UPDATE products SET stock = stock - ? WHERE id = ? AND activo = 1 AND stock >= ?',
+        [cantidad, id, cantidad],
+      );
+      return result.affectedRows;
+    },
+
+    /**
      * Alternativas cuando no hay coincidencia: productos cuyo NOMBRE (no sinónimos)
      * contiene ALGUNA palabra de 4+ letras. "taladro bosch" -> Taladro Truper.
      */

@@ -45,8 +45,13 @@ export function buildPoolOptions(cfg) {
   };
 }
 
-/** Sentencia que pone la sesión de MySQL en UTC (ver createMysqlPool). */
-export const SET_UTC_SQL = "SET time_zone = '+00:00'";
+/**
+ * Configuración de cada sesión de MySQL (ver createMysqlPool):
+ *  - time_zone UTC: NOW() y CURRENT_TIMESTAMP coinciden con lo que Node espera.
+ *  - innodb_lock_wait_timeout 5 s (por defecto 50 s): si una fila bloqueada no se
+ *    libera, mejor fallar rápido que colgar el webhook (Meta exige respuesta en ~5 s).
+ */
+export const SESSION_SETUP_SQL = "SET time_zone = '+00:00', innodb_lock_wait_timeout = 5";
 
 /**
  * Crea el pool. Es perezoso: no se conecta hasta la primera consulta.
@@ -60,8 +65,8 @@ export const SET_UTC_SQL = "SET time_zone = '+00:00'";
 export function createMysqlPool(cfg, { logger } = {}) {
   const pool = mysql.createPool(buildPoolOptions(cfg));
   pool.on('connection', (connection) => {
-    connection.query(SET_UTC_SQL, (error) => {
-      if (error) logger?.error({ message: error.message }, 'no se pudo fijar la zona horaria UTC en MySQL');
+    connection.query(SESSION_SETUP_SQL, (error) => {
+      if (error) logger?.error({ message: error.message }, 'no se pudo configurar la sesión de MySQL (UTC y espera de bloqueos)');
     });
   });
   return pool;
