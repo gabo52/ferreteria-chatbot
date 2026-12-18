@@ -2,7 +2,8 @@ import mysql from 'mysql2/promise';
 import { isLocalHostname } from '../../utils/net.js';
 
 /**
- * Opciones del pool de MySQL (función pura: se testea sin conectarse).
+ * Opciones de UNA conexión a MySQL (función pura: se testea sin conectarse).
+ * El pool las reutiliza; los scripts que usan una conexión simple también.
  *
  * - timezone 'Z': las fechas se guardan y leen en UTC; se pasan a hora de Lima solo al mostrarlas.
  * - decimalNumbers false: DECIMAL llega como texto exacto ("25.90"), nunca como float
@@ -14,7 +15,7 @@ import { isLocalHostname } from '../../utils/net.js';
  *   suplantarla, así que solo se permite cuando MySQL está en esta misma máquina.
  *   Para un MySQL remoto se exige TLS verificando el certificado.
  */
-export function buildPoolOptions(cfg) {
+export function buildConnectionOptions(cfg) {
   const security = isLocalHostname(cfg.host)
     ? { allowPublicKeyRetrieval: true }
     : { ssl: { rejectUnauthorized: true } };
@@ -25,9 +26,6 @@ export function buildPoolOptions(cfg) {
     user: cfg.user,
     password: cfg.password,
     database: cfg.database,
-    connectionLimit: cfg.poolSize,
-    waitForConnections: true,
-    queueLimit: 0,
     connectTimeout: 10_000,
     enableKeepAlive: true,
     charset: 'utf8mb4_0900_ai_ci',
@@ -36,6 +34,19 @@ export function buildPoolOptions(cfg) {
     ...security,
   };
 }
+
+/** Opciones del pool = opciones de conexión + tamaño y cola del pool. */
+export function buildPoolOptions(cfg) {
+  return {
+    ...buildConnectionOptions(cfg),
+    connectionLimit: cfg.poolSize,
+    waitForConnections: true,
+    queueLimit: 0,
+  };
+}
+
+/** Sentencia que pone la sesión de MySQL en UTC (ver createMysqlPool). */
+export const SET_UTC_SQL = "SET time_zone = '+00:00'";
 
 /**
  * Crea el pool. Es perezoso: no se conecta hasta la primera consulta.
@@ -49,7 +60,7 @@ export function buildPoolOptions(cfg) {
 export function createMysqlPool(cfg, { logger } = {}) {
   const pool = mysql.createPool(buildPoolOptions(cfg));
   pool.on('connection', (connection) => {
-    connection.query("SET time_zone = '+00:00'", (error) => {
+    connection.query(SET_UTC_SQL, (error) => {
       if (error) logger?.error({ message: error.message }, 'no se pudo fijar la zona horaria UTC en MySQL');
     });
   });

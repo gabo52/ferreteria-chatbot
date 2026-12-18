@@ -1,0 +1,142 @@
+[
+  {
+    "sku": "CEM-PORT-I-42",
+    "nombre": "Cemento Portland Tipo I (Bolsa 42.5 kg)",
+    "descripcion": "Cemento de alta resistencia ideal para estructuras, muros y pisos.",
+    "unidad": "bolsa",
+    "palabras_clave": [
+      "cemento",
+      "portland",
+      "tipo 1",
+      "bolsa de cemento"
+    ],
+    "precio": "28.50",
+    "stock": 10
+  },
+  {
+    "sku": "FIE-CORR-12-9M",
+    "nombre": "Fierro Corrugado 1/2\" x 9 m",
+    "descripcion": "Varilla de acero corrugado para refuerzo de concreto en obras de construcción.",
+    "unidad": "unidad",
+    "palabras_clave": [
+      "fierro",
+      "varilla",
+      "acero corrugado",
+      "fierro de construcción",
+      "fierro de media"
+    ],
+    "precio": "32.00",
+    "stock": 10
+  },
+  {
+    "sku": "CLA-ACE-2-1KG",
+    "nombre": "Clavo de acero 2” (caja x 1 kg)",
+    "descripcion": "Clavos galvanizados para carpintería y estructuras livianas.",
+    "unidad": "caja",
+    "palabras_clave": [
+      "clavos",
+      "clavo de 2 pulgadas",
+      "clavos de acero",
+      "clavos galvanizados"
+    ],
+    "precio": "9.90",
+    "stock": 10
+  },
+  {
+    "sku": "PIN-LAT-BLA-1G",
+    "nombre": "Pintura Látex Blanca 1 galón",
+    "descripcion": "Pintura de acabado mate para interiores, de fácil aplicación y secado rápido.",
+    "unidad": "galón",
+    "palabras_clave": [
+      "pintura",
+      "látex",
+      "pintura blanca",
+      "galón de pintura"
+    ],
+    "precio": "45.00",
+    "stock": 5
+  },
+  {
+    "sku": "BRO-SIN-2",
+    "nombre": "Brocha de 2” de cerda sintética",
+    "descripcion": "Brocha económica y duradera, ideal para pintura en muros y superficies lisas.",
+    "unidad": "unidad",
+    "palabras_clave": [
+      "brocha",
+      "brocha de 2 pulgadas"
+    ],
+    "precio": "8.50",
+    "stock": 5
+  },
+  {
+    "sku": "TAL-PER-12-710W",
+    "nombre": "Taladro Percutor 1/2” 710W (marca Truper)",
+    "descripcion": "Taladro eléctrico de doble función (perforar y percutir) con mango auxiliar.",
+    "unidad": "unidad",
+    "palabras_clave": [
+      "taladro",
+      "taladro percutor",
+      "taladro eléctrico",
+      "truper"
+    ],
+    "precio": "189.00",
+    "stock": 3
+  },
+  {
+    "sku": "CIN-MET-5M",
+    "nombre": "Cinta Métrica de 5 metros",
+    "descripcion": "Cinta de acero retráctil con gancho imantado y carcasa ergonómica.",
+    "unidad": "unidad",
+    "palabras_clave": [
+      "wincha",
+      "huincha",
+      "flexómetro",
+      "cinta de medir"
+    ],
+    "precio": "17.00",
+    "stock": 8
+  },
+  {
+    "sku": "LLA-STI-14",
+    "nombre": "Llave Stillson 14” (ajustable)",
+    "descripcion": "Llave ajustable para tuberías metálicas, de cuerpo robusto y dientes templados.",
+    "unidad": "unidad",
+    "palabras_clave": [
+      "llave stillson",
+      "llave de tubo",
+      "llave para tubería",
+      "llave ajustable"
+    ],
+    "precio": "46.00",
+    "stock": 1
+  },
+  {
+    "sku": "GUA-NIT",
+    "nombre": "Guantes de Seguridad de Nitrilo (par)",
+    "descripcion": "Guantes resistentes a cortes y productos químicos, ideales para trabajos industriales.",
+    "unidad": "unidad",
+    "palabras_clave": [
+      "guantes",
+      "guantes de nitrilo",
+      "guantes de seguridad",
+      "guantes de trabajo"
+    ],
+    "precio": "11.50",
+    "stock": 1
+  },
+  {
+    "sku": "FOC-LED-12W-E27",
+    "nombre": "Foco LED 12W rosca E27 (luz fría)",
+    "descripcion": "Foco LED de bajo consumo y larga duración, equivalente a 100W incandescente.",
+    "unidad": "unidad",
+    "palabras_clave": [
+      "foco",
+      "foco led",
+      "bombilla",
+      "bombillo",
+      "foquito"
+    ],
+    "precio": "7.90",
+    "stock": 4
+  }
+]

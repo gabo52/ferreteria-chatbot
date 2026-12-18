@@ -10,8 +10,11 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test \"tests/**/*.test.js\"",
-    "check": "node scripts/check-connections.js"
+    "test": "node --test \"tests/unit/**/*.test.js\"",
+    "test:db": "node --test \"tests/integration/**/*.test.js\"",
+    "check": "node scripts/check-connections.js",
+    "db:setup": "node scripts/db/setup.js",
+    "db:reset": "node scripts/db/setup.js --reset"
   },
   "license": "UNLICENSED",
   "dependencies": {

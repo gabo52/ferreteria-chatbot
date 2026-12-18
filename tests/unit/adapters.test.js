@@ -2,7 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createOpenAIAdapter } from '../../src/adapters/openai.adapter.js';
 import { createQdrantAdapter } from '../../src/adapters/qdrant.adapter.js';
-import { buildPoolOptions } from '../../src/adapters/mysql/pool.js';
+import { buildConnectionOptions, buildPoolOptions } from '../../src/adapters/mysql/pool.js';
 import { isLocalHostname, isLocalUrl } from '../../src/utils/net.js';
 import { UpstreamError } from '../../src/utils/errors.js';
 
@@ -209,6 +209,14 @@ describe('opciones del pool de MySQL', () => {
     assert.equal(options.decimalNumbers, false);
     assert.equal(options.charset, 'utf8mb4_0900_ai_ci');
     assert.equal(options.connectionLimit, 10);
+  });
+});
+
+describe('opciones de una conexión simple', () => {
+  test('no incluyen opciones exclusivas del pool (mysql2 avisaría)', () => {
+    const options = buildConnectionOptions(mysqlCfg);
+    for (const key of ['connectionLimit', 'waitForConnections', 'queueLimit']) assert.equal(key in options, false, key);
+    assert.equal(options.timezone, 'Z');
   });
 });
 
