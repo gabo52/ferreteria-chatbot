@@ -1,0 +1,9 @@
+# Normaliza los finales de línea a LF en el repositorio (evita diffs fantasma
+# entre Windows y Linux/Mac y caracteres \r ocultos en los prompts).
+* text=auto eol=lf
+
+# Binarios: git no debe tocar su contenido.
+*.docx binary
+*.pdf  binary
+*.png  binary
+*.jpg  binary

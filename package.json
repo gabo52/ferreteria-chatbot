@@ -1,0 +1,35 @@
+{
+  "name": "ferreteria-chatbot",
+  "version": "1.0.0",
+  "description": "Chatbot de atención al cliente para una ferretería: Messenger + OpenAI (function calling) + MySQL + Qdrant",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test \"tests/**/*.test.js\""
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@qdrant/js-client-rest": "^1.20.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "mysql2": "^3.27.0",
+    "openai": "^7.77.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "pino-pretty": "^13.2.0",
+    "supertest": "^7.3.2"
+  },
+  "overrides": {
+    "undici": "7.30.5"
+  }
+}

@@ -1,0 +1,21 @@
+# Dependencias (se regeneran con npm install)
+node_modules/
+
+# Secretos: NUNCA subir el .env real (solo .env.example)
+.env
+.env.*
+!.env.example
+
+# Logs y cobertura
+*.log
+logs/
+coverage/
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Archivos temporales de Word cuando el documento está abierto
+~$*.docx
