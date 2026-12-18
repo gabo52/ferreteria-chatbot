@@ -47,7 +47,7 @@ const envSchema = z
     // Obligatoria solo para un Qdrant remoto (Qdrant Cloud): ver superRefine.
     QDRANT_API_KEY: z.string().min(1).optional(),
     QDRANT_COLLECTION: z.string().min(1).default('ferreteria_kb'),
-    QDRANT_SCORE_THRESHOLD: z.coerce.number().min(0).max(1).default(0.45),
+    QDRANT_SCORE_THRESHOLD: z.coerce.number().min(0).max(1).default(0.4),
 
     // MySQL. 127.0.0.1 y no "localhost": en Windows "localhost" puede resolver a IPv6 (::1).
     MYSQL_HOST: z.string().min(1).default('127.0.0.1'),

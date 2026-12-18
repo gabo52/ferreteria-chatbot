@@ -14,7 +14,10 @@
     "test:db": "node --test \"tests/integration/**/*.test.js\"",
     "check": "node scripts/check-connections.js",
     "db:setup": "node scripts/db/setup.js",
-    "db:reset": "node scripts/db/setup.js --reset"
+    "db:reset": "node scripts/db/setup.js --reset",
+    "kb:ingest": "node scripts/kb/ingest.js",
+    "kb:search": "node scripts/kb/search.js",
+    "kb:calibrate": "node scripts/kb/calibrate.js"
   },
   "license": "UNLICENSED",
   "dependencies": {

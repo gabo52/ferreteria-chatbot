@@ -76,6 +76,18 @@ export function createQdrantAdapter(cfg, { logger, client } = {}) {
       return call('upsert', () => qdrant.upsert(collection, { wait: true, points }));
     },
 
+    /** Borra todos los puntos cuyo ID NO está en la lista (datos eliminados de los JSON). */
+    async deleteExcept(ids) {
+      return call('deleteExcept', () =>
+        qdrant.delete(collection, { wait: true, filter: { must_not: [{ has_id: ids }] } }),
+      );
+    },
+
+    /** Cantidad exacta de puntos en la colección. */
+    async count() {
+      return call('count', async () => (await qdrant.count(collection, { exact: true })).count);
+    },
+
     /**
      * Búsqueda semántica. Devuelve [{ id, score, payload }] ordenados de mayor a menor score.
      * @param {number[]} vector

@@ -1,0 +1,68 @@
+[
+  {
+    "id": "productos-1",
+    "categoria": "productos",
+    "pregunta": "¿Qué es el fierro corrugado y para qué se utiliza en construcción?",
+    "respuesta": "El fierro corrugado es una varilla de acero con relieves en su superficie que mejora la adherencia al concreto. Se usa como refuerzo estructural en columnas, vigas y losas."
+  },
+  {
+    "id": "productos-2",
+    "categoria": "productos",
+    "pregunta": "¿Qué tipo de cemento se recomienda para estructuras resistentes?",
+    "respuesta": "Para estructuras que requieren alta resistencia, se recomienda el Cemento Portland Tipo I, por su durabilidad y desempeño en obras generales."
+  },
+  {
+    "id": "productos-3",
+    "categoria": "productos",
+    "pregunta": "¿Qué ventajas tiene usar pintura látex en interiores?",
+    "respuesta": "La pintura látex es ideal para interiores por su bajo olor, fácil aplicación, rápido secado y posibilidad de limpieza sin dañar el acabado."
+  },
+  {
+    "id": "productos-4",
+    "categoria": "productos",
+    "pregunta": "¿Qué herramientas básicas se necesitan para trabajos domésticos?",
+    "respuesta": "Las herramientas esenciales incluyen taladro, cinta métrica, brochas, llave ajustable, guantes de seguridad y destornilladores."
+  },
+  {
+    "id": "productos-5",
+    "categoria": "productos",
+    "pregunta": "¿Qué beneficios ofrece un foco LED frente a uno tradicional?",
+    "respuesta": "Los focos LED consumen menos energía, duran más tiempo y generan menos calor, lo que los hace más eficientes y seguros."
+  },
+  {
+    "id": "servicios-1",
+    "categoria": "servicios",
+    "pregunta": "¿Qué información se necesita para registrar un pedido?",
+    "respuesta": "Para registrar un pedido se requiere nombre completo, número de celular, dirección de entrega y una descripción clara de los productos."
+  },
+  {
+    "id": "servicios-2",
+    "categoria": "servicios",
+    "pregunta": "¿La ferretería ofrece servicio de entrega a domicilio?",
+    "respuesta": "Sí"
+  },
+  {
+    "id": "servicios-3",
+    "categoria": "servicios",
+    "pregunta": "¿Qué métodos de pago aceptan?",
+    "respuesta": "Aceptamos transferencias, yape, plin"
+  },
+  {
+    "id": "horarios-1",
+    "categoria": "horarios",
+    "pregunta": "¿Cuál es el horario de atención?",
+    "respuesta": "Atendemos de lunes a sábado entre 8:00 a.m. y 6:00 p.m"
+  },
+  {
+    "id": "horarios-2",
+    "categoria": "horarios",
+    "pregunta": "¿Atienden los domingos o feriados?",
+    "respuesta": "No atendemos domingos o feriados."
+  },
+  {
+    "id": "horarios-3",
+    "categoria": "horarios",
+    "pregunta": "¿Puedo dejar un pedido fuera del horario de atención?",
+    "respuesta": "Sí, puedes dejar tu solicitud. Será atendida en el siguiente horario hábil."
+  }
+]
