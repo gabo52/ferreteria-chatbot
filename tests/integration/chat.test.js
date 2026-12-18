@@ -177,6 +177,17 @@ describe('chat de punta a punta (MySQL real, modelo guionado)', () => {
     assert.equal(await stockFoco(), antes - 2);
     assert.equal((await repos.users.findById(user.id)).pedido_en_curso, null, 'borrador borrado');
 
+    // Lo que devuelve GET /api/orders: el pedido con sus líneas y el precio del momento
+    const [pedido] = (await repos.orders.listWithItems({ limit: 50 })).filter((o) => o.psid === psid);
+    assert.equal(pedido.total, '15.80');
+    assert.equal(pedido.estado, 'registrado');
+    assert.deepEqual(pedido.items, [
+      { sku: 'FOC-LED-12W-E27', nombre: pedido.items[0].nombre, cantidad: 2, precio_unitario: '7.90', subtotal: '15.80' },
+    ]);
+    const [soloRegistrados] = await repos.orders.listWithItems({ limit: 1, estado: 'cancelado' });
+    assert.notEqual(soloRegistrados?.psid, psid, 'el filtro por estado funciona');
+    assert.deepEqual(await repos.orders.listWithItems({ beforeId: 1 }), [], 'el cursor funciona');
+
     // tool_trace queda guardado para depurar / auditar
     const [[ultima]] = await pool.query("SELECT tool_trace FROM messages WHERE user_id = ? AND rol = 'assistant' ORDER BY id DESC LIMIT 1", [user.id]);
     assert.equal(ultima.tool_trace[0].name, 'registrar_pedido');
