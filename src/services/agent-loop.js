@@ -25,9 +25,20 @@
  * @returns {Promise<{ text: string, trace: object[], draft: { draft_id, resumen_texto }|null, usage: object }>}
  *          draft = el borrador cuyo resumen quedó en ESTA respuesta (hay que marcarlo como mostrado)
  */
-export async function runAgentTurn({ llm, tools, executeTool, messages, ctx, maxToolCalls = 5, pendingDraft = null }) {
-  const conversation = [...messages];
+export async function runAgentTurn(params) {
   const trace = [];
+  try {
+    return await agentTurn(params, trace);
+  } catch (err) {
+    // Si el modelo falla a mitad del turno, quien llama necesita saber qué herramientas
+    // YA se ejecutaron (p. ej. un pedido registrado con COMMIT antes del fallo).
+    if (err && typeof err === 'object') err.trace = trace;
+    throw err;
+  }
+}
+
+async function agentTurn({ llm, tools, executeTool, messages, ctx, maxToolCalls = 5, pendingDraft = null }, trace) {
+  const conversation = [...messages];
   const usage = { prompt_tokens: 0, completion_tokens: 0, llamadas: 0 };
   let draft = null;
   let registered = false;

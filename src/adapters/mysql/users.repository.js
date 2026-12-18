@@ -1,3 +1,13 @@
+import { ValidationError } from '../../utils/errors.js';
+
+/**
+ * PSID válido: el de Messenger (dígitos) o "api:<id>" de /api/chat. Máximo 80 = largo de
+ * la columna. Se valida ANTES del INSERT IGNORE porque ese comando no falla con un texto
+ * largo: lo TRUNCA en silencio (comprobado en MySQL 8), y dos PSID largos con el mismo
+ * inicio terminarían siendo el mismo cliente.
+ */
+export const PSID_PATTERN = /^[A-Za-z0-9_:.-]{1,80}$/;
+
 /**
  * Acceso a la tabla users. Recibe un pool o una conexión (dentro de una transacción).
  * pedido_en_curso es una columna JSON: mysql2 la devuelve ya parseada, pero se
@@ -9,11 +19,23 @@ export function createUsersRepository(db) {
      * Crea el usuario si no existe. Lo decide la BASE DE DATOS, de forma atómica:
      * INSERT IGNORE sobre psid UNIQUE -> affectedRows 1 = nuevo, 0 = ya existía.
      * (Así se decide el saludo inicial sin depender del modelo ni de una carrera.)
+     * No se usa ON DUPLICATE KEY UPDATE: con el flag FOUND_ROWS de mysql2 devuelve
+     * affectedRows 1 también para un usuario existente (comprobado) y saludaría dos veces.
      */
     async findOrCreateByPsid(psid, canal) {
+      if (typeof psid !== 'string' || !PSID_PATTERN.test(psid)) {
+        throw new ValidationError('Identificador de usuario inválido', { details: { campo: 'psid' } });
+      }
       const [result] = await db.query('INSERT IGNORE INTO users (psid, canal) VALUES (?, ?)', [psid, canal]);
+      const isNew = result.affectedRows === 1;
+      if (!isNew) await db.query('UPDATE users SET last_seen_at = CURRENT_TIMESTAMP WHERE psid = ?', [psid]);
       const [[user]] = await db.query('SELECT * FROM users WHERE psid = ?', [psid]);
-      return { user, isNew: result.affectedRows === 1 };
+      return { user, isNew };
+    },
+
+    async findByPsid(psid) {
+      const [[user]] = await db.query('SELECT * FROM users WHERE psid = ?', [psid]);
+      return user ?? null;
     },
 
     async findById(id) {

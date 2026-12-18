@@ -26,5 +26,14 @@ export function createOrdersRepository(db) {
         [rows],
       );
     },
+
+    /** Último pedido del cliente (para responder "¿cómo va mi pedido?"). */
+    async findLastByUser(userId) {
+      const [[row]] = await db.query(
+        'SELECT id, estado, created_at, total FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 1',
+        [userId],
+      );
+      return row ?? null;
+    },
   };
 }

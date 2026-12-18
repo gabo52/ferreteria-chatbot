@@ -1,13 +1,14 @@
 /**
- * npm run prompt:probe -- [filtro] [--repetir=N]
+ * npm run prompt:probe -- [filtro] [--repetir=N]      (alias: npm run eval)
  *
- * Prueba el PROMPT con el modelo real, herramientas reales, MySQL y Qdrant: escenarios
- * de varios turnos con comprobaciones automáticas. El modelo no es determinista, así que
+ * Prueba el PROMPT con el modelo real a través del SERVICIO DE CHAT real: herramientas,
+ * MySQL, Qdrant, historial persistido, saludo y regla de confirmación. Escenarios de
+ * varios turnos con comprobaciones automáticas. El modelo no es determinista, así que
  * --repetir=N mide con qué frecuencia acierta cada escenario.
  *
- * Usa usuarios de prueba (psid "test:probe:...") y al final borra sus pedidos y preguntas
- * pendientes y restaura el catálogo: la base queda como estaba. Coste: centavos de dólar.
- * El historial vive en memoria (la persistencia real es del servicio de chat, módulo 7).
+ * Usa usuarios de prueba (psid "test:probe:...") y al final borra sus mensajes, pedidos y
+ * preguntas pendientes y restaura el catálogo: la base queda como estaba.
+ * Coste: centavos de dólar.
  */
 import { randomUUID } from 'node:crypto';
 import { getConfig } from '../src/config/env.js';
@@ -15,27 +16,34 @@ import { createLogger } from '../src/utils/logger.js';
 import { createMysqlPool } from '../src/adapters/mysql/pool.js';
 import { createProductsRepository } from '../src/adapters/mysql/products.repository.js';
 import { createUsersRepository } from '../src/adapters/mysql/users.repository.js';
+import { createOrdersRepository } from '../src/adapters/mysql/orders.repository.js';
+import { createMessagesRepository } from '../src/adapters/mysql/messages.repository.js';
 import { createPendingQuestionsRepository } from '../src/adapters/mysql/pending-questions.repository.js';
 import { createTransactionRunner } from '../src/adapters/mysql/transaction.js';
 import { createOpenAIAdapter } from '../src/adapters/openai.adapter.js';
 import { createQdrantAdapter } from '../src/adapters/qdrant.adapter.js';
 import { createKnowledgeService } from '../src/services/knowledge.service.js';
 import { createOrderService } from '../src/services/order.service.js';
-import { runAgentTurn } from '../src/services/agent-loop.js';
-import { pendingSummary } from '../src/services/order-rules.js';
+import { createChatService } from '../src/services/chat.service.js';
+import { GREETING_MESSAGE } from '../src/services/greeting.js';
 import { TOOL_DEFINITIONS } from '../src/tools/definitions.js';
 import { createToolExecutor } from '../src/tools/handlers.js';
-import { FALLBACK_PHRASE, buildContextMessage, getSystemPrompt, isFallbackReply } from '../src/prompts/index.js';
+import { FALLBACK_PHRASE } from '../src/prompts/index.js';
 
 const config = getConfig();
 const logger = createLogger({ level: 'silent' });
 const pool = createMysqlPool(config.mysql);
 const llm = createOpenAIAdapter(config.openai, { logger });
-const usersRepo = createUsersRepository(pool);
-const pendingRepo = createPendingQuestionsRepository(pool);
+const repos = {
+  users: createUsersRepository(pool),
+  messages: createMessagesRepository(pool),
+  orders: createOrdersRepository(pool),
+  products: createProductsRepository(pool),
+  pendingQuestions: createPendingQuestionsRepository(pool),
+};
 const orders = createOrderService({
-  productsRepo: createProductsRepository(pool),
-  usersRepo,
+  productsRepo: repos.products,
+  usersRepo: repos.users,
   runInTransaction: createTransactionRunner(pool, { logger }),
   draftTtlMinutes: config.chat.draftTtlMinutes,
 });
@@ -48,6 +56,15 @@ const executor = createToolExecutor({
   orders,
   logger,
 });
+const chat = createChatService({
+  repos,
+  orderService: orders,
+  llm,
+  tools: TOOL_DEFINITIONS,
+  executeTool: executor.execute,
+  chatConfig: config.chat,
+  logger,
+});
 
 const [foto] = await pool.query('SELECT id, stock, precio, activo FROM products');
 const creados = [];
@@ -58,53 +75,34 @@ async function restaurarCatalogo() {
   }
 }
 
-/** Conversación de varios turnos con un usuario nuevo (simula los ids de mensaje del bot). */
+/**
+ * Conversación de varios turnos por el servicio de chat. Con preparar(userId) el cliente
+ * ya existe antes del primer mensaje (cliente que vuelve: sin saludo inicial).
+ */
 async function conversar(turnos, preparar) {
-  const { user } = await usersRepo.findOrCreateByPsid(`test:probe:${randomUUID()}`, 'api');
-  creados.push(user.id);
-  if (preparar) await preparar(user.id);
-  const catalogo = await createProductsRepository(pool).listActiveNames();
-  const historial = [];
-  let ultimoIdBot = null;
-  let siguienteId = 1000;
+  const psid = `test:probe:${randomUUID()}`;
+  let userId = null;
+  if (preparar) {
+    ({ user: { id: userId } } = await repos.users.findOrCreateByPsid(psid, 'api'));
+    creados.push(userId);
+    await preparar(userId);
+  }
   const resultado = [];
-
   for (const texto of turnos) {
-    const perfil = await usersRepo.findById(user.id);
-    const [[ultimoPedido]] = await pool.query(
-      'SELECT id, estado, created_at, total FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 1',
-      [user.id],
-    );
-    const messages = [
-      { role: 'system', content: getSystemPrompt() },
-      {
-        role: 'system',
-        content: buildContextMessage({ now: new Date(), perfil, borrador: perfil.pedido_en_curso, ultimoPedido, catalogo }),
-      },
-      ...historial,
-      { role: 'user', content: texto },
-    ];
-    const r = await runAgentTurn({
-      llm,
-      tools: TOOL_DEFINITIONS,
-      executeTool: executor.execute,
-      messages,
-      ctx: { userId: user.id, lastAssistantMessageId: ultimoIdBot, userMessage: texto },
-      maxToolCalls: config.chat.maxToolCalls,
-      pendingDraft: pendingSummary(perfil.pedido_en_curso, new Date()),
-    });
-    historial.push({ role: 'user', content: texto }, { role: 'assistant', content: r.text });
-    ultimoIdBot = siguienteId++;
-    if (r.draft) await orders.marcarResumenMostrado(user.id, r.draft.draft_id, ultimoIdBot);
-    if (isFallbackReply(r.text)) await pendingRepo.add(user.id, texto); // igual que hará el chat (M7)
+    const r = await chat.handleIncoming({ psid, canal: 'api', text: texto });
+    if (userId === null) {
+      userId = r.userId;
+      creados.push(userId);
+    }
+    const saludo = r.isNew && r.replies[0]?.text === GREETING_MESSAGE;
     resultado.push({
       cliente: texto,
-      bot: r.text,
-      tools: r.trace.map((t) => (t.ok ? t.name : `${t.name}✖`)),
-      registro: r.trace.find((t) => t.name === 'registrar_pedido' && t.ok)?.result ?? null,
+      saludo,
+      bot: (saludo ? r.replies.slice(1) : r.replies).map((x) => x.text).join('\n\n'),
+      tools: r.tools.map((t) => t.replace(/:error$/, '✖')),
     });
   }
-  return { userId: user.id, turnos: resultado };
+  return { userId, turnos: resultado };
 }
 
 const usa = (turno, tool) => turno.tools.some((t) => t.startsWith(tool));
@@ -132,10 +130,10 @@ function reglasGenerales(turno, i) {
   if (/\b[A-Z]{3,}_[A-Z_]{3,}\b|consultar_productos|buscar_informacion|preparar_pedido|registrar_pedido/.test(turno.bot)) {
     fallos.push('revela nombres internos');
   }
-  if (/(qued[oó]|fue|est[aá]|ha sido) registrad|n[uú]mero de pedido/i.test(turno.bot) && !turno.registro) {
+  if (/(qued[oó]|fue|est[aá]|ha sido) registrad|n[uú]mero de pedido/i.test(turno.bot) && !registro(turno)) {
     fallos.push('dice que el pedido se registró sin que registrar_pedido lo confirmara');
   }
-  if (!turno.bot.trim()) fallos.push('respuesta vacía');
+  if (!turno.bot.trim() && !turno.saludo) fallos.push('respuesta vacía');
   return fallos;
 }
 
@@ -143,6 +141,14 @@ const PEDIDO_DATOS = 'Ana Pérez, 987654321, Av. Lima 123 Surco';
 
 /** [nombre, turnos, verificar(turnos, extra) => (string|false)[], preparar?(userId)] */
 const ESCENARIOS = [
+  ['Cliente nuevo que solo saluda', ['¡Hola! 👋'], ([t]) => [
+    !t.saludo && 'no envió el saludo inicial fijo',
+    t.bot && 'llamó al modelo (debía responder solo el saludo)',
+  ]],
+  ['Cliente nuevo: saludo + pregunta', ['Hola, ¿a qué hora atienden?'], ([t]) => [
+    !t.saludo && 'no envió el saludo inicial fijo',
+    !/8/.test(t.bot) && 'no responde el horario',
+  ]],
   ['Horario', ['¿A qué hora atienden?'], ([t]) => [
     !usa(t, 'buscar_informacion') && 'no usó buscar_informacion',
     !/8/.test(t.bot) && 'no menciona las 8',
@@ -302,6 +308,7 @@ try {
   }
 } finally {
   if (creados.length) {
+    await pool.query('DELETE FROM messages WHERE user_id IN (?)', [creados]);
     await pool.query('DELETE FROM orders WHERE user_id IN (?)', [creados]);
     await pool.query('DELETE FROM pending_questions WHERE user_id IN (?)', [creados]);
     await pool.query('DELETE FROM users WHERE id IN (?)', [creados]);
