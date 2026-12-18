@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { z } from '../utils/zod.js';
+import { isLocalUrl } from '../utils/net.js';
 
 /** Error de configuración: se lanza al arrancar, nunca en medio de una petición. */
 export class ConfigError extends Error {
@@ -11,17 +12,6 @@ export class ConfigError extends Error {
 }
 
 // ---------- helpers de esquema ----------
-
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
-
-/** true si la URL apunta a esta misma máquina. */
-function isLocalUrl(url) {
-  try {
-    return LOCAL_HOSTS.has(new URL(url).hostname);
-  } catch {
-    return false;
-  }
-}
 
 /** Mensaje claro cuando la variable no existe; si existe pero es inválida, zod da el detalle. */
 const missingOr = (fallback) => (issue) =>
