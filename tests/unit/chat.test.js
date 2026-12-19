@@ -320,6 +320,42 @@ describe('chat.service: duplicados y entrega', () => {
   });
 });
 
+describe('chat.service: respuestas fijas (adjuntos de Messenger)', () => {
+  test('pasan por la cola y el historial, con saludo si es nuevo, sin llamar al modelo', async () => {
+    const { service, llm, repos } = crearServicio();
+    const r = await service.handleIncoming({ psid: '123', canal: 'messenger', text: '[adjunto]', mid: 'm.1', fixedReply: 'Solo leo texto.' });
+    assert.deepEqual(r.replies.map((x) => x.text), [GREETING_MESSAGE, 'Solo leo texto.']);
+    assert.equal(llm.llamadas.length, 0);
+    assert.deepEqual(repos.data.messages.map((m) => [m.rol, m.contenido]), [
+      ['user', '[adjunto]'],
+      ['assistant', GREETING_MESSAGE],
+      ['assistant', 'Solo leo texto.'],
+    ]);
+  });
+
+  test('un adjunto reenviado por Meta (mismo mid) se responde una sola vez', async () => {
+    const { service } = crearServicio();
+    const args = { psid: '123', canal: 'messenger', text: '[adjunto]', mid: 'm.1', fixedReply: 'Solo leo texto.' };
+    await service.handleIncoming(args);
+    const r = await service.handleIncoming(args);
+    assert.equal(r.duplicate, true);
+    assert.equal(r.replies.length, 0);
+  });
+});
+
+describe('chat.service: fallos al anotar la entrega', () => {
+  test('si markSent falla DESPUÉS de entregar, el turno no falla (no habrá disculpa duplicada)', async () => {
+    const repos = fakeRepos();
+    repos.messages.markSent = async () => {
+      throw new Error('MySQL caído');
+    };
+    const { service } = crearServicio({ repos, guion: [texto('El taladro cuesta S/ 200.')] });
+    const r = await service.handleIncoming({ psid: '123', canal: 'messenger', text: '¿precio del taladro?' });
+    assert.equal(r.replies.at(-1).text, 'El taladro cuesta S/ 200.');
+    assert.equal(r.replies.at(-1).delivered, true);
+  });
+});
+
 describe('chat.service: resumen del pedido y preguntas pendientes', () => {
   test('el resumen ENTREGADO se marca con el id real del mensaje que lo mostró', async () => {
     const { service, marcados, repos } = crearServicio({

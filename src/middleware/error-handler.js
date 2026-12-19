@@ -14,6 +14,11 @@ function fromBodyParser(err) {
   if (err?.type === 'entity.too.large') {
     return new AppError('El cuerpo de la petición es demasiado grande', { status: 413, code: 'PAYLOAD_TOO_LARGE' });
   }
+  // Otros rechazos del parser (charset o content-encoding no soportados): son errores del
+  // cliente, no del servidor; se responde su 4xx en lugar de un 500.
+  if (err?.type && err.status >= 400 && err.status < 500) {
+    return new AppError('La petición no se puede procesar', { status: err.status, code: 'BAD_REQUEST' });
+  }
   return null;
 }
 

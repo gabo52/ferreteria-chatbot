@@ -47,6 +47,21 @@ try {
   await connection.query(await fs.readFile(SCHEMA_PATH, 'utf8'));
   console.log('Esquema aplicado (6 tablas).');
 
+  // Migraciones idempotentes para bases creadas con una versión anterior del esquema
+  // (CREATE TABLE IF NOT EXISTS no modifica una tabla que ya existe).
+  const [[midColumn]] = await connection.query(
+    `SELECT COLLATION_NAME AS collation FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'messages' AND COLUMN_NAME = 'mid'`,
+  );
+  if (midColumn && midColumn.collation !== 'utf8mb4_bin') {
+    // Los mid de Meta distinguen mayúsculas: con una colación _ci, dos mensajes distintos
+    // podrían tomarse como duplicados y el segundo se perdería.
+    await connection.query(
+      "ALTER TABLE messages MODIFY mid VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT 'ID del mensaje de Messenger (evita duplicados; distingue mayúsculas)'",
+    );
+    console.log('Migración aplicada: messages.mid ahora distingue mayúsculas (utf8mb4_bin).');
+  }
+
   const rows = products.map((p) => [
     p.sku,
     p.nombre,

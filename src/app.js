@@ -6,8 +6,8 @@
  *   1. trust proxy  -> la IP real del cliente detrás de ngrok (para el límite por IP)
  *   2. helmet       -> cabeceras de seguridad
  *   3. pino-http    -> un requestId por petición y un log por respuesta
- *   4. express.json -> cuerpos de hasta 100 kb; guarda los bytes crudos en req.rawBody
- *                      (la firma de Meta se calcula sobre ellos, módulo 8)
+ *   4. express.json -> cuerpos de hasta 100 kb (1 MB en /webhook); guarda los bytes
+ *                      crudos en req.rawBody (la firma de Meta se calcula sobre ellos)
  *   5. rutas
  *   6. 404 y manejador central de errores (siempre al final)
  */
@@ -17,6 +17,15 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { createRoutes } from './routes/index.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+
+/** El token de verificación de Meta viaja en la URL de GET /webhook, y Meta lo envía DOS veces:
+ * hub.verify_token y hub_verify_token (comprobado en el inspector de ngrok). Ninguno va al log. */
+export const safeUrlForLog = (url) => String(url).replace(/(hub[._]verify_token=)[^&]*/gi, "$1[REDACTADO]");
+
+/** Guarda los bytes crudos del cuerpo: la firma de Meta se calcula sobre ellos. */
+const keepRawBody = (req, _res, buf) => {
+  req.rawBody = buf;
+};
 
 /** Acepta el x-request-id de quien llama solo si es seguro de registrar; si no, genera uno. */
 const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -44,7 +53,7 @@ export function createApp(deps) {
       autoLogging: { ignore: (req) => req.url === '/health' },
       // Una línea útil por petición, sin volcar todas las cabeceras (ruido y costo).
       serializers: {
-        req: (req) => ({ id: req.id, method: req.method, url: req.url }),
+        req: (req) => ({ id: req.id, method: req.method, url: safeUrlForLog(req.url) }),
         res: (res) => ({ statusCode: res.statusCode }),
       },
       // El código de error propio (lo deja el manejador de errores) va en la misma línea.
@@ -52,14 +61,9 @@ export function createApp(deps) {
       customErrorObject: (_req, res, _err, val) => (res.locals?.errorCode ? { ...val, code: res.locals.errorCode } : val),
     }),
   );
-  app.use(
-    express.json({
-      limit: '100kb',
-      verify: (req, _res, buf) => {
-        req.rawBody = buf;
-      },
-    }),
-  );
+  // Meta envía lotes de hasta 1000 eventos: /webhook admite 1 MB; el resto, 100 kb.
+  app.use('/webhook', express.json({ limit: '1mb', verify: keepRawBody }));
+  app.use(express.json({ limit: '100kb', verify: keepRawBody }));
 
   app.use(createRoutes(deps));
 

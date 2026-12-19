@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS messages (
   rol        ENUM('user', 'assistant') NOT NULL,
   contenido  TEXT         NOT NULL,
   tool_trace JSON         NULL COMMENT 'Herramientas usadas en el turno (depuración; no se reenvía al modelo)',
-  mid        VARCHAR(255) NULL COMMENT 'ID del mensaje de Messenger (evita duplicados)',
+  mid        VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT 'ID del mensaje de Messenger (evita duplicados; distingue mayúsculas)',
   enviado    TINYINT(1)   NULL COMMENT 'Solo assistant: si la Send API lo entregó',
   created_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   UNIQUE KEY uq_messages_mid (mid),

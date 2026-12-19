@@ -86,11 +86,17 @@ export function createChatService({ repos, orderService, llm, tools, executeTool
       ok = false;
       logger?.warn({ err, userId, messageId: id }, 'no se pudo entregar la respuesta');
     }
-    await repos.messages.markSent(id, ok);
+    try {
+      await repos.messages.markSent(id, ok);
+    } catch (err) {
+      // El mensaje YA se entregó (o no): un fallo al anotarlo no debe convertirse en una
+      // disculpa al cliente. Si era un resumen, su "sí" se rechaza y el bot lo vuelve a mostrar.
+      logger?.error({ err, userId, messageId: id }, 'no se pudo registrar si la respuesta llegó');
+    }
     return { id, text, delivered: ok };
   }
 
-  async function processTurn({ psid, canal, text, mid, send }) {
+  async function processTurn({ psid, canal, text, mid, send, fixedReply }) {
     const started = Date.now();
     const { user, isNew } = await repos.users.findOrCreateByPsid(psid, canal);
 
@@ -101,8 +107,17 @@ export function createChatService({ repos, orderService, llm, tools, executeTool
     }
 
     const replies = [];
+    if (isNew) replies.push(await deliver(user.id, GREETING_MESSAGE, send));
+
+    // Respuesta fija (p. ej. un sticker o una foto): pasa por la cola, el historial y la
+    // deduplicación como cualquier mensaje, pero sin llamar al modelo.
+    if (fixedReply) {
+      replies.push(await deliver(user.id, fixedReply, send));
+      logger?.info({ userId: user.id, isNew, ms: Date.now() - started }, 'respuesta fija (sin modelo)');
+      return { userId: user.id, isNew, duplicate: false, replies, tools: [] };
+    }
+
     if (isNew) {
-      replies.push(await deliver(user.id, GREETING_MESSAGE, send));
       if (isOnlyGreeting(text)) {
         logger?.info({ userId: user.id, isNew, ms: Date.now() - started }, 'saludo inicial (sin modelo)');
         return { userId: user.id, isNew, duplicate: false, replies, tools: [] };
@@ -170,15 +185,16 @@ export function createChatService({ repos, orderService, llm, tools, executeTool
      * @param {'messenger'|'api'} p.canal
      * @param {string} p.text
      * @param {string|null} [p.mid]   id del mensaje en Messenger (evita duplicados)
+     * @param {string|null} [p.fixedReply]  respuesta fija sin modelo (adjuntos); text describe lo recibido
      * @param {(text: string) => Promise<boolean|void>} [p.send]  entrega una respuesta;
      *        false o un error = no llegó. En /api/chat la respuesta va en el JSON (siempre llega).
      * @returns {Promise<{ userId, isNew, duplicate, replies: {id, text, delivered}[], tools: string[] }>}
      *          Los errores del modelo (UpstreamError) se propagan: el canal decide qué hacer.
      */
-    handleIncoming({ psid, canal, text, mid = null, send = async () => true }) {
+    handleIncoming({ psid, canal, text, mid = null, send = async () => true, fixedReply = null }) {
       const clean = String(text ?? '').trim().slice(0, MAX_INPUT_CHARS);
       if (!clean) return Promise.reject(new ValidationError('El mensaje está vacío'));
-      return queue.run(psid, () => processTurn({ psid, canal, text: clean, mid, send }));
+      return queue.run(psid, () => processTurn({ psid, canal, text: clean, mid, send, fixedReply }));
     },
 
     /** Espera a que terminen los turnos en curso (apagado ordenado). */

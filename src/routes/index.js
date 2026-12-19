@@ -5,13 +5,16 @@
  *   POST /api/chat                     probar el bot sin Messenger           (x-api-key)
  *   GET  /api/orders                   pedidos registrados                   (x-api-key)
  *   GET  /api/conversations/:userId    historial de un cliente               (x-api-key)
- *   GET|POST /webhook                  Messenger (módulo 8)
+ *   GET  /webhook                      verificación de Meta (hub.verify_token)
+ *   POST /webhook                      mensajes de Messenger (firma X-Hub-Signature-256)
  */
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { requireApiKey } from '../middleware/api-key.js';
 import { validate } from '../middleware/validate.js';
-import { AppError } from '../utils/errors.js';
+import { AppError, ServiceUnavailableError } from '../utils/errors.js';
+import { verifyMetaSignature } from '../middleware/meta-signature.js';
+import { createWebhookController } from '../controllers/webhook.controller.js';
 import { chatBodySchema, createChatController } from '../controllers/chat.controller.js';
 import {
   conversationParamsSchema,
@@ -33,7 +36,7 @@ export function apiRateLimit({ limit = 30, windowMs = 60_000 } = {}) {
   });
 }
 
-export function createRoutes({ chat, repos, pool, vectorStore, config, rateLimitOptions, healthTimeoutMs }) {
+export function createRoutes({ chat, messenger, repos, pool, vectorStore, config, rateLimitOptions, healthTimeoutMs }) {
   const router = Router();
   const health = createHealthController({ pool, vectorStore, config, timeoutMs: healthTimeoutMs });
   const chatController = createChatController({ chat });
@@ -53,6 +56,17 @@ export function createRoutes({ chat, repos, pool, vectorStore, config, rateLimit
     admin.getConversation,
   );
   router.use('/api', api);
+
+  // Messenger: solo si las tres variables META_* están configuradas; si no, 503 claro.
+  if (messenger) {
+    const webhook = createWebhookController({ verifyToken: config.meta.verifyToken, messenger });
+    router.get('/webhook', webhook.verify);
+    router.post('/webhook', verifyMetaSignature(config.meta.appSecret), webhook.receive);
+  } else {
+    router.all('/webhook', (_req, _res, next) =>
+      next(new ServiceUnavailableError('Messenger no está configurado (faltan las variables META_* en .env)')),
+    );
+  }
 
   return router;
 }

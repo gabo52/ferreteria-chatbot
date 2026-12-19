@@ -15,6 +15,8 @@ import { createQdrantAdapter } from './adapters/qdrant.adapter.js';
 import { createKnowledgeService } from './services/knowledge.service.js';
 import { createOrderService } from './services/order.service.js';
 import { createChatService } from './services/chat.service.js';
+import { createMessengerService } from './services/messenger.service.js';
+import { createMetaAdapter } from './adapters/meta.adapter.js';
 import { createToolExecutor } from './tools/handlers.js';
 import { TOOL_DEFINITIONS } from './tools/definitions.js';
 
@@ -61,6 +63,11 @@ export function createContainer(config, logger) {
     logger,
   });
 
+  // Messenger solo si está configurado (las tres variables META_*).
+  const messenger = config.meta.enabled
+    ? createMessengerService({ chat, meta: createMetaAdapter(config.meta, { logger }), logger })
+    : null;
+
   return {
     config,
     logger,
@@ -68,8 +75,10 @@ export function createContainer(config, logger) {
     vectorStore,
     repos,
     chat,
+    messenger,
     /** Apagado ordenado: termina los turnos en curso y cierra las conexiones. */
     async close() {
+      await messenger?.stop();
       await chat.drain();
       await pool.end();
     },
