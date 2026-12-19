@@ -1,0 +1,294 @@
+# Chatbot de atención al cliente para una ferretería (Messenger)
+
+Bot conversacional para una ferretería peruana conectado a **Facebook Messenger**. Responde preguntas frecuentes, informa precios y stock en tiempo real, y toma pedidos de varios productos con confirmación del cliente. El **modelo decide por sí mismo** cuándo necesita información externa mediante *function calling* de OpenAI.
+
+**Stack:** Node.js 22+ · Express 5 · OpenAI (Chat Completions + embeddings) · MySQL 8 · Qdrant · zod · pino.
+
+---
+
+## Requisitos del examen y cómo se cumplen
+
+| Requisito | Cómo se cumple | Dónde |
+|---|---|---|
+| Responder con base en las preguntas frecuentes; frase fija si no hay información | Búsqueda semántica en Qdrant (`buscar_informacion`). Si no hay datos, se usa la frase exacta y **la pregunta se guarda** en `pending_questions` para respaldar la promesa "la consultaré" | `src/services/knowledge.service.js`, `src/prompts/system-prompt.md` |
+| Primera vez: "Hola, ¿en qué puedo ayudarte hoy?", decidido por la base de datos | `INSERT IGNORE` sobre `users.psid UNIQUE`: si se insertó una fila, el cliente es nuevo. Si solo saludó, no se llama al modelo | `src/adapters/mysql/users.repository.js`, `src/services/greeting.js` |
+| Pedidos de varios productos: disponibilidad, resumen, datos del cliente, confirmación, registro con descuento de stock en una transacción | `consultar_productos` → `preparar_pedido` (borrador y resumen calculados por el código) → `registrar_pedido`, **solo si el último mensaje que recibió el cliente fue ese resumen**. Una transacción bloquea el cliente y los productos (en orden de id), descuenta el stock e inserta el pedido | `src/services/order.service.js`, `src/adapters/mysql/transaction.js` |
+| Producto fuera del catálogo → "no hay stock disponible" | `consultar_productos` responde `no_encontrado` (con alternativas reales) y el prompt usa la frase | `src/services/product-matching.js` |
+| Conversación natural, sin menús | Reglas del prompt, verificadas en cada respuesta por la batería de pruebas (`npm run eval`) | `scripts/prompt-probe.js` |
+| Guardar el historial, los usuarios y los pedidos | Tablas `messages` (con las herramientas usadas), `users`, `orders` y `order_items` | `scripts/db/schema.sql` |
+| El modelo decide cuándo usar herramientas | 4 herramientas con esquemas estrictos; el código valida cada argumento con zod y nunca confía en el modelo (precios, totales y usuario salen del servidor) | `src/tools/`, `src/services/agent-loop.js` |
+| Prompt de sistema en su propio archivo | 10 secciones: rol, contexto, tono, reglas, herramientas, flujo del pedido, confirmación, respuestas de las herramientas, casos límite y seguridad | `src/prompts/system-prompt.md` |
+| Arquitectura routes → controllers → services → adapters | Ver [Estructura](#estructura-del-proyecto) | `src/` |
+| Webhook con firma, 200 inmediato, Send API | `X-Hub-Signature-256` sobre el cuerpo crudo; responde 200 y procesa en segundo plano | `src/middleware/meta-signature.js`, `src/services/messenger.service.js` |
+
+> **Desviación deliberada:** el enunciado sugiere 3 herramientas; se usan **4**. `preparar_pedido` guarda un borrador con el resumen calculado por el código, y `registrar_pedido` (con la firma del enunciado) solo registra ese borrador. Así, **el código garantiza** que el cliente vio y confirmó el resumen; no depende de que el modelo siga el prompt.
+
+---
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+  M[Messenger] -->|POST /webhook firmado| N[ngrok]
+  N --> R[routes]
+  T[Postman / PowerShell] -->|POST /api/chat + x-api-key| R
+  R --> C[controllers]
+  C --> S[chat.service<br/>cola por cliente]
+  S --> A[agent-loop<br/>function calling]
+  A -->|decide| H[herramientas<br/>validadas con zod]
+  H --> Q[(Qdrant<br/>FAQ y descripciones)]
+  H --> DB[(MySQL<br/>precios, stock, pedidos)]
+  A <--> O[OpenAI gpt-6-luna]
+  S --> DB
+  S -->|respuesta| SA[Send API de Meta]
+```
+
+- **MySQL es la fuente de verdad** de precios y stock. **Qdrant** solo guarda textos para la búsqueda semántica (preguntas frecuentes y descripciones de productos, **sin** precios ni stock).
+- El **contexto** de cada turno sale de MySQL: los últimos N mensajes entregados, el pedido pendiente, los datos del cliente, su último pedido y los nombres del catálogo.
+
+El flujo completo, el esquema y las decisiones de diseño se explican en el documento de entrega (`docs/`).
+
+---
+
+## Instalación (Windows, sin Docker)
+
+### 1. Requisitos
+
+- **Node.js 22 o superior** (`node -v`).
+- **MySQL 8.0.19 o superior** (instalador oficial de Windows).
+- **Qdrant 1.20** local (binario para Windows) o Qdrant Cloud.
+- Una **API key de OpenAI** con acceso a `gpt-6-luna` y `text-embedding-3-small`.
+- Para Messenger: una cuenta de Facebook, una página y una cuenta gratuita de **ngrok 3.31 o superior**.
+
+### 2. Dependencias
+
+```powershell
+npm install
+```
+
+### 3. Base de datos y usuario de MySQL
+
+Entra como `root` y crea la base y un usuario con permisos **solo** sobre ella (reemplaza `TU_CLAVE`):
+
+```sql
+CREATE DATABASE IF NOT EXISTS ferreteria CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE USER IF NOT EXISTS 'ferreteria'@'localhost' IDENTIFIED BY 'TU_CLAVE';
+GRANT ALL PRIVILEGES ON ferreteria.* TO 'ferreteria'@'localhost';
+```
+
+### 4. Qdrant local
+
+Descarga `qdrant-x86_64-pc-windows-msvc.zip` desde https://github.com/qdrant/qdrant/releases, descomprímelo (p. ej. en `C:\qdrant`) y déjalo corriendo en su propia ventana:
+
+```powershell
+cd C:\qdrant; .\qdrant.exe
+```
+
+### 5. Variables de entorno
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Completa el `.env`. Si falta algo, el servidor **no arranca** y lista en español qué variable falta (sin mostrar valores).
+
+| Variable | Obligatoria | Descripción |
+|---|---|---|
+| `API_KEY` | Sí | Clave de los endpoints `/api/*` (mín. 32 caracteres). Genera una con `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `OPENAI_API_KEY` | Sí | Clave de OpenAI |
+| `OPENAI_MODEL` | No (`gpt-6-luna`) | Modelo de chat |
+| `OPENAI_REASONING_EFFORT` | No (`none`) | Con Chat Completions, `gpt-6-luna` solo admite function calling con `none` |
+| `QDRANT_URL` | Sí | `http://localhost:6333` (local) o la URL de Qdrant Cloud |
+| `QDRANT_API_KEY` | Solo en Qdrant Cloud | Vacía para Qdrant local |
+| `QDRANT_SCORE_THRESHOLD` | No (`0.40`) | Similitud mínima, calibrada con `npm run kb:calibrate` |
+| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` | `MYSQL_USER` y `MYSQL_PASSWORD` | Conexión a MySQL (`127.0.0.1` en vez de `localhost` para evitar IPv6 en Windows) |
+| `META_VERIFY_TOKEN`, `META_APP_SECRET`, `META_PAGE_ACCESS_TOKEN` | Para Messenger (las tres juntas) | Ver [Conectar Messenger](#conectar-messenger) |
+| `CONTEXT_MESSAGES`, `MAX_TOOL_CALLS`, `DRAFT_TTL_MINUTES` | No (12, 5, 30) | Mensajes de contexto, herramientas por turno y vigencia del borrador del pedido |
+
+### 6. Cargar los datos y comprobar las conexiones
+
+```powershell
+npm run db:setup
+```
+Crea las 6 tablas y carga los 10 productos (repetible: actualiza precios sin pisar el stock).
+
+```powershell
+npm run kb:ingest
+```
+Genera los embeddings de las 11 preguntas frecuentes y las 10 descripciones, y los sube a Qdrant (21 puntos; repetible sin duplicar).
+
+```powershell
+npm run check
+```
+Prueba de verdad MySQL, Qdrant, el modelo, un ciclo completo de function calling y los embeddings (cuesta menos de un centavo).
+
+### 7. Iniciar el servidor
+
+```powershell
+npm start
+```
+
+(`npm run dev` reinicia al guardar cambios.) Se detiene con **Ctrl+C** de forma ordenada: termina los turnos en curso y cierra MySQL.
+
+---
+
+## Probar el bot sin Messenger (`POST /api/chat`)
+
+En PowerShell, desde la carpeta del proyecto:
+
+```powershell
+$key = (Get-Content .env | Where-Object { $_ -like 'API_KEY=*' }) -replace '^API_KEY=', ''
+```
+
+```powershell
+Invoke-RestMethod -Method Post http://localhost:3000/api/chat -Headers @{ 'x-api-key' = $key } -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes('{"userId":"ana","message":"Hola, quiero 2 bolsas de cemento"}')) | ConvertTo-Json
+```
+
+El cuerpo se envía como bytes UTF-8 porque PowerShell 5.1 daña las tildes si se envía como texto. Cada `userId` es un cliente distinto (se guarda como `api:<userId>`).
+
+Ejemplo de conversación para probar el flujo del pedido:
+
+1. `Hola, quiero 2 bolsas de cemento y una wincha`
+2. `Ana Pérez, 987654321, Av. Lima 123, Surco` → el bot muestra el **resumen** con el total
+3. `Sí, confirmo` → pedido registrado con su número; el stock baja
+
+Ver la conversación guardada (con las herramientas que usó el bot en cada respuesta):
+
+```powershell
+Invoke-RestMethod "http://localhost:3000/api/conversations/api:ana" -Headers @{ 'x-api-key' = $key } | ConvertTo-Json -Depth 6
+```
+
+---
+
+## Conectar Messenger
+
+1. **Página:** crea una página de Facebook (https://www.facebook.com/pages/create).
+2. **App:** en https://developers.facebook.com/apps crea una app con el caso de uso de **Messenger**.
+3. **Valores del `.env`:**
+   - `META_PAGE_ACCESS_TOKEN`: en la configuración de la API de Messenger, conecta la página y **genera el token**.
+   - `META_APP_SECRET`: *Configuración de la app → Básica → Clave secreta de la app*.
+   - `META_VERIFY_TOKEN`: lo inventas tú (`node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`).
+4. **Túnel:** con el servidor corriendo, en otra ventana:
+   ```powershell
+   ngrok http 3000
+   ```
+   El plan gratuito asigna un dominio fijo: no cambia al reiniciar.
+5. **Webhook:** en la configuración de la API de Messenger, *Configurar webhooks*:
+   URL `https://TU-DOMINIO-NGROK/webhook` y el mismo `META_VERIFY_TOKEN` → *Verificar y guardar*.
+6. **Suscripciones (imprescindible):** en *Generar tokens de acceso*, en la fila de la página, agrega las suscripciones **`messages`** y **`messaging_postbacks`**. Sin esto Meta verifica el webhook pero **no envía los mensajes**.
+7. Escríbele a la página desde Messenger.
+
+### Modo desarrollo y evaluadores
+
+La app queda en **modo desarrollo** (no requiere la revisión de Meta). En ese modo **solo responde a cuentas con rol en la app**. Para que otra persona pruebe el bot:
+
+1. En el panel de la app: *Roles de la app → Roles → Agregar personas → Tester*, con su nombre o usuario de Facebook. El rol de Tester se puede dar a usuarios comunes, no hace falta que sean desarrolladores.
+2. La persona **debe aceptar la invitación** desde su Facebook: *Configuración → Apps y sitios web → Solicitudes → Aceptar*.
+3. Luego puede escribirle a la página.
+
+Si la app está vinculada a un portfolio comercial, los roles se administran desde el Business Manager ([documentación de Meta sobre roles](https://developers.facebook.com/docs/development/build-and-test/app-roles)).
+
+Publicar la app para cualquier usuario requiere la revisión de Meta del permiso `pages_messaging` (verificación del negocio, política de privacidad y video): es un trámite, no un cambio de código.
+
+---
+
+## Endpoints
+
+| Método y ruta | Autenticación | Descripción |
+|---|---|---|
+| `GET /health` | — | Estado de MySQL y Qdrant (límite de 2 s cada uno). 200 `ok` o 503 `degraded`. No llama a OpenAI |
+| `POST /api/chat` | `x-api-key` | Body `{ "userId": "ana", "message": "..." }` (mensaje de hasta 1000 caracteres). Devuelve `{ userId, isNew, replies[], tools[] }` |
+| `GET /api/orders` | `x-api-key` | Pedidos con sus productos. `?limit=20&estado=registrado&before=<id>` (paginación por cursor) |
+| `GET /api/conversations/:userId` | `x-api-key` | Historial del cliente: `:userId` es el PSID de Messenger o `api:<userId>`. `?limit=50&before=<id>` |
+| `GET /webhook` | `hub.verify_token` | Verificación de Meta |
+| `POST /webhook` | Firma `X-Hub-Signature-256` | Mensajes de Messenger. Responde 200 al instante |
+
+**Errores**, siempre con el mismo formato: `{ "error": { "code", "message", "requestId" } }`.
+
+| HTTP | Cuándo |
+|---|---|
+| 400 | Datos inválidos (con `details.campos`) o JSON mal formado |
+| 401 | Falta la `x-api-key` o no es válida |
+| 403 | Firma de Meta o token de verificación inválidos |
+| 404 | Ruta o conversación inexistente |
+| 413 | Cuerpo demasiado grande |
+| 429 | Más de 30 peticiones por minuto en `/api/*` |
+| 502 | OpenAI o Qdrant no respondieron (mensaje genérico; el detalle queda en el log) |
+| 503 | Servicio degradado (`/health`), Messenger sin configurar o servidor apagándose |
+
+El `requestId` también va en la cabecera `x-request-id` y en el log: sirve para encontrar el detalle de un error reportado.
+
+---
+
+## Pruebas
+
+| Comando | Qué prueba | Costo |
+|---|---|---|
+| `npm test` | **208 tests unitarios** con dependencias falsas: reglas de pedidos, herramientas, prompt, ciclo del agente, chat, HTTP, firma de Meta, Send API | Gratis, sin red |
+| `npm run test:db` | **45 tests de integración** contra el MySQL real: transacción de pedidos, concurrencia (dos "sí" simultáneos, deadlocks), chat y webhook de punta a punta con un modelo guionado | Gratis |
+| `npm run eval` | **26 conversaciones** con el modelo real por el servicio de chat real, con comprobaciones automáticas (sin menús, frase exacta, no inventa productos, pedido completo, intentos de manipulación…). `npm run eval -- "pedido" --repetir=3` filtra y repite | Centavos de dólar |
+| `npm run check` | Conexiones reales a MySQL, Qdrant y OpenAI | < 1 centavo |
+
+> ⚠️ `npm run test:db` y `npm run eval` hacen **COMMIT** en la base configurada. Usan usuarios de prueba (`test:*`) y al terminar los borran y restauran el stock, los precios y los productos activos. **No los ejecutes contra una base en uso** ni mientras pruebas el bot a mano.
+
+Otros scripts: `npm run kb:search -- "¿hacen delivery?"` (búsqueda semántica con puntajes), `npm run kb:calibrate` (calibra el umbral), `npm run db:reset` (borra y recrea las tablas; se niega a correr con `NODE_ENV=production`).
+
+---
+
+## Estructura del proyecto
+
+```
+src/
+  server.js            arranque, validación de la configuración y apagado ordenado
+  app.js               Express: helmet, logs, límites de tamaño, rutas y errores
+  container.js         raíz de composición: crea y conecta todas las piezas
+  config/env.js        variables de entorno validadas con zod
+  routes/              URL -> validación -> controlador (sin lógica)
+  controllers/         chat, administración, health y webhook
+  middleware/          API key, firma de Meta, validación y manejador central de errores
+  services/            lógica: chat, ciclo del agente, pedidos, conocimiento, Messenger
+  tools/               definiciones de las herramientas y ejecutor que valida
+  prompts/             system-prompt.md y el contexto de cada turno
+  adapters/            OpenAI, Qdrant, Meta (Send API) y MySQL (repositorios, transacciones)
+  utils/               errores, logger, dinero en céntimos, celular, cola por cliente
+scripts/               base de datos, ingesta a Qdrant, comprobación y batería de pruebas
+data/                  productos y preguntas frecuentes del examen (fuente de la carga)
+tests/unit/            tests con dependencias falsas
+tests/integration/     tests contra MySQL real
+```
+
+Solo `adapters/` conoce las librerías externas (OpenAI, Qdrant, mysql2, la Graph API). El resto recibe sus dependencias por parámetro, por eso puede probarse con dependencias falsas.
+
+---
+
+## Seguridad
+
+- `/api/*` exige `x-api-key`, comparada en **tiempo constante** (hash + `timingSafeEqual`), con un límite de peticiones por IP.
+- El webhook verifica `X-Hub-Signature-256` sobre los **bytes crudos** del cuerpo.
+- El modelo **nunca** decide precios, totales, stock ni el usuario: las herramientas reciben el `userId` del servidor, los argumentos se validan con zod estricto (campos de más → rechazo) y el pedido registrado es el borrador calculado por el código.
+- Los datos del cliente que entran al contexto van **citados como datos**, como mitigación de la inyección de instrucciones (probado en `npm run eval`).
+- Los logs **ocultan** la API key, la firma, el token de verificación de Meta, el celular, la dirección y el texto de los mensajes (Ley 29733 de protección de datos personales del Perú). Los errores 5xx nunca exponen detalles internos.
+- Consultas SQL siempre parametrizadas; usuario de MySQL con permisos solo sobre su base.
+
+---
+
+## Limitaciones conocidas
+
+- **Una sola instancia:** la cola por cliente vive en memoria. Para varias instancias haría falta un bloqueo compartido (p. ej. Redis) y una cola de trabajos.
+- **Orden entre entregas de Meta:** Meta no garantiza el orden entre POSTs distintos; se procesa por orden de llegada (dentro de un lote, el orden se respeta).
+- **Apagado:** el corte forzado es a los 10 s; un turno más largo se pierde (Meta ya recibió el 200 y no lo reenvía).
+- **Adjuntos:** fotos, audios y stickers reciben una respuesta fija ("solo puedo leer texto"). El pulgar "Me gusta" recibe una respuesta amable y **nunca** confirma un pedido.
+- **Qdrant Cloud gratuito** suspende el clúster tras una semana sin uso; con Qdrant local no aplica. `npm run kb:ingest` lo repone en un minuto.
+
+---
+
+## Solución de problemas
+
+| Síntoma | Causa y solución |
+|---|---|
+| El servidor no arranca y lista variables | Falta configurar el `.env` (el mensaje dice cuáles) |
+| `401` en `/api/chat` | La variable `$key` quedó vacía: carga la clave desde la carpeta del proyecto y comprueba que `$key.Length` sea 64 |
+| `/health` responde 503 | MySQL o Qdrant no responden; o falta `npm run kb:ingest` |
+| ngrok: `ERR_NGROK_121` | Versión antigua: `winget upgrade ngrok.ngrok` (se requiere 3.31 o superior) |
+| Meta verifica el webhook pero el bot no responde | Falta suscribir la página a `messages` y `messaging_postbacks`; o quien escribe no tiene rol en la app (modo desarrollo) |
+| El log dice "código 190" | El token de página venció o se revocó: genera uno nuevo |
