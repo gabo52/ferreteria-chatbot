@@ -61,7 +61,7 @@ function executor({ encontrado = true, falla = false } = {}) {
       },
     },
     orders: {
-      consultarProductos: async (p) => (calls.consultar.push(p), [{ estado: 'disponible' }]),
+      consultarProductosConResumen: async (p) => (calls.consultar.push(p), { productos: [{ estado: 'disponible' }], resumen_preliminar: null }),
       prepararPedido: async (a) => (calls.preparar.push(a), { ok: true, draft_id: 'd1' }),
       registrarPedido: async (a) => (calls.registrar.push(a), { ok: false, motivo: 'CONFIRMACION_PENDIENTE' }),
     },
@@ -147,6 +147,6 @@ describe('createToolExecutor', () => {
     const r = await exec.execute('consultar_productos', JSON.stringify({ productos: [{ nombre: 'foco', cantidad: 2 }] }), ctx);
     assert.equal(r.name, 'consultar_productos');
     assert.equal(typeof r.ms, 'number');
-    assert.deepEqual(r.result, [{ estado: 'disponible' }]);
+    assert.deepEqual(r.result, { productos: [{ estado: 'disponible' }], resumen_preliminar: null });
   });
 });

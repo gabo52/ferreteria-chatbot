@@ -111,6 +111,24 @@ export function buildResumen({ items, totalCentimos, cliente }) {
   ].join('\n');
 }
 
+/**
+ * Resumen PRELIMINAR (antes de pedir los datos de entrega): productos disponibles,
+ * cantidades, subtotales y total, calculados por el código. No se puede confirmar: el
+ * pedido se confirma con el resumen final de preparar_pedido, que incluye la entrega.
+ */
+export function buildResumenPreliminar(lineas) {
+  const total = lineas.reduce((sum, l) => sum + l.subtotal_centimos, 0);
+  return [
+    'Resumen de tu pedido:',
+    ...lineas.map(
+      (i) =>
+        `• ${i.cantidad} ${pluralUnidad(i.unidad, i.cantidad)} de ${i.nombre}: ` +
+        `${formatPEN(i.precio_centimos)} c/u = ${formatPEN(i.subtotal_centimos)}`,
+    ),
+    `Total: ${formatPEN(total)}`,
+  ].join('\n');
+}
+
 /** ¿El borrador ya venció? Una fecha ausente o inválida cuenta como vencida. */
 export function isExpired(borrador, ahora) {
   return !(new Date(borrador?.expires_at).getTime() > ahora.getTime());

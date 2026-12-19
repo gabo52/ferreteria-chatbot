@@ -108,4 +108,31 @@ describe('consultarProductos', () => {
     assert.deepEqual(r.map((x) => x.estado), ['disponible', 'no_encontrado', 'ambiguo']);
     assert.equal('subtotal' in r[0], false, 'sin cantidad no hay subtotal');
   });
+
+  test('resumen preliminar (antes de los datos): total calculado por el código', async () => {
+    const r = await service.consultarProductosConResumen([
+      { nombre: 'cemento', cantidad: 3 },
+      { nombre: 'wincha', cantidad: 1 },
+      { nombre: 'destornillador', cantidad: 1 }, // no está: queda fuera del resumen
+    ]);
+    assert.deepEqual(r.productos.map((x) => x.estado), ['disponible', 'disponible', 'no_encontrado']);
+    assert.equal(
+      r.resumen_preliminar,
+      'Resumen de tu pedido:\n• 3 bolsas de Cemento Portland Tipo I (Bolsa 42.5 kg): S/ 28.50 c/u = S/ 85.50\n' +
+        '• 1 unidad de Cinta Métrica de 5 metros: S/ 17.00 c/u = S/ 17.00\nTotal: S/ 102.50',
+    );
+  });
+
+  test('sin resumen preliminar mientras haya una decisión pendiente', async () => {
+    for (const pendiente of [
+      { nombre: 'wincha', cantidad: null }, // falta la cantidad
+      { nombre: 'llave stillson', cantidad: 2 }, // solo hay 1
+      { nombre: 'acero', cantidad: 1 }, // ambiguo
+    ]) {
+      const r = await service.consultarProductosConResumen([{ nombre: 'cemento', cantidad: 1 }, pendiente]);
+      assert.equal(r.resumen_preliminar, null, pendiente.nombre);
+    }
+    const nada = await service.consultarProductosConResumen([{ nombre: 'destornillador', cantidad: 1 }]);
+    assert.equal(nada.resumen_preliminar, null, 'sin productos disponibles no hay resumen');
+  });
 });

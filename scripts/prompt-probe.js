@@ -187,6 +187,13 @@ const ESCENARIOS = [
       pedidos.length !== 1 && `hay ${pedidos.length} pedidos (se esperaba 1)`,
       pedidos[0] && !t3.bot.includes(String(pedidos[0].id)) && 'turno 3: no da el número de pedido real',
     ]],
+  ['Resumen ANTES de pedir los datos (orden del enunciado)', ['Quiero 3 bolsas de cemento y una wincha'], ([t], { pedidos }) => [
+    !usa(t, 'consultar_productos') && 'no consultó la disponibilidad',
+    usa(t, 'preparar_pedido') && 'preparó el pedido sin datos de entrega',
+    !t.bot.includes('Total: S/ 102.50') && 'no muestra el resumen con el total antes de pedir los datos',
+    !/nombre|celular|direcci[oó]n/i.test(t.bot) && 'no pide los datos de entrega',
+    pedidos.length !== 0 && 'se registró un pedido',
+  ]],
   ['Pregunta tras el resumen y luego confirma', ['Quiero 2 focos LED', PEDIDO_DATOS, '¿Aceptan yape?', 'Sí, confirmo'],
     ([, t2, t3, t4], { pedidos }) => [
       !usa(t2, 'preparar_pedido') && 'turno 2: no preparó el pedido',

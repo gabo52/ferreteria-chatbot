@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { formatPEN } from '../utils/money.js';
 import { tokenize } from './product-matching.js';
-import { LIMITS, buildResumen, diffCliente, isExpired, mergeItems, sameItems, validateCliente } from './order-rules.js';
+import { LIMITS, buildResumen, buildResumenPreliminar, diffCliente, isExpired, mergeItems, sameItems, validateCliente } from './order-rules.js';
 
 /**
  * Rechazo de negocio DENTRO de la transacción: al lanzarse provoca ROLLBACK, y luego
@@ -78,36 +78,71 @@ export function createOrderService({
    * @param {{ nombre: string, cantidad: number|null }[]} items
    */
   async function consultarProductos(items) {
+    return (await evaluarItems(items)).map((r) => r.view);
+  }
+
+  /**
+   * Lo que recibe el MODELO de la herramienta consultar_productos: el estado de cada
+   * producto y, si ya no queda ninguna decisión pendiente, el resumen preliminar del
+   * pedido calculado por el código (el examen pide mostrarlo ANTES de pedir los datos).
+   * @returns {Promise<{ productos: object[], resumen_preliminar: string|null }>}
+   */
+  async function consultarProductosConResumen(items) {
+    const evaluados = await evaluarItems(items);
+    const pendiente = evaluados.some(({ view }) =>
+      ['ambiguo', 'stock_insuficiente', 'cantidad_invalida'].includes(view.estado) ||
+      (view.estado === 'disponible' && view.cantidad_solicitada === null),
+    );
+    const lineas = evaluados.map((r) => r.linea).filter(Boolean);
+    return {
+      productos: evaluados.map((r) => r.view),
+      resumen_preliminar: !pendiente && lineas.length ? buildResumenPreliminar(lineas) : null,
+    };
+  }
+
+  /**
+   * Evalúa cada línea pedida. view = lo que ve el modelo; linea = datos en céntimos de los
+   * productos disponibles con cantidad (para el resumen preliminar), o null.
+   */
+  async function evaluarItems(items) {
     const list = Array.isArray(items) ? items.slice(0, LIMITS.maxLines) : [];
     return Promise.all(
       list.map(async (item) => {
         const { nombre, cantidad = null } = item ?? {};
+        const only = (view) => ({ view, linea: null });
         if (cantidad !== null && !isValidQuantity(cantidad)) {
-          return { consulta: nombre, estado: 'cantidad_invalida', problema: `entero entre 1 y ${LIMITS.maxQuantity}` };
+          return only({ consulta: nombre, estado: 'cantidad_invalida', problema: `entero entre 1 y ${LIMITS.maxQuantity}` });
         }
 
         const resultado = await resolveProduct(nombre);
         if (resultado.estado === 'no_encontrado') {
-          return { consulta: nombre, estado: 'no_encontrado', alternativas: resultado.alternativas.map((p) => p.nombre) };
+          return only({ consulta: nombre, estado: 'no_encontrado', alternativas: resultado.alternativas.map((p) => p.nombre) });
         }
         if (resultado.estado === 'ambiguo') {
-          return {
+          return only({
             consulta: nombre,
             estado: 'ambiguo',
             opciones: resultado.candidatos.map((p) => ({ ...toView(p), disponible: p.stock > 0 })),
-          };
+          });
         }
 
         const { producto } = resultado;
         const base = { consulta: nombre, ...toView(producto), cantidad_solicitada: cantidad };
-        if (producto.stock === 0) return { ...base, estado: 'agotado' };
+        if (producto.stock === 0) return only({ ...base, estado: 'agotado' });
         if (cantidad !== null && cantidad > producto.stock) {
-          return { ...base, estado: 'stock_insuficiente', cantidad_disponible: producto.stock };
+          return only({ ...base, estado: 'stock_insuficiente', cantidad_disponible: producto.stock });
         }
+        if (cantidad === null) return only({ ...base, estado: 'disponible' });
+        const subtotalCentimos = producto.precioCentimos * cantidad;
         return {
-          ...base,
-          estado: 'disponible',
-          ...(cantidad !== null ? { subtotal: formatPEN(producto.precioCentimos * cantidad) } : {}),
+          view: { ...base, estado: 'disponible', subtotal: formatPEN(subtotalCentimos) },
+          linea: {
+            nombre: producto.nombre,
+            unidad: producto.unidad,
+            cantidad,
+            precio_centimos: producto.precioCentimos,
+            subtotal_centimos: subtotalCentimos,
+          },
         };
       }),
     );
@@ -314,5 +349,5 @@ export function createOrderService({
     }
   }
 
-  return { resolveProduct, consultarProductos, prepararPedido, marcarResumenMostrado, registrarPedido };
+  return { resolveProduct, consultarProductos, consultarProductosConResumen, prepararPedido, marcarResumenMostrado, registrarPedido };
 }

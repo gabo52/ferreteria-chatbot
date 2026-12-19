@@ -1,6 +1,6 @@
 /**
- * Saludo inicial del examen: "Primera vez que habla un cliente: inicia con
- * 'Hola, ¿en qué puedo ayudarte hoy?'". QUIÉN es nuevo lo decide la base de datos
+ * Saludo inicial del examen: "Debe iniciar con 'Hola, ¿en qué puedo ayudarte hoy?' cuando
+ * es la primera vez que habla con un cliente". QUIÉN es nuevo lo decide la base de datos
  * (users.findOrCreateByPsid); este módulo solo define el texto y reconoce si el
  * primer mensaje es ÚNICAMENTE un saludo (en ese caso no hace falta llamar al modelo).
  */

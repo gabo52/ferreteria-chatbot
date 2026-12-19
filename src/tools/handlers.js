@@ -56,7 +56,7 @@ const issuesForModel = (error) =>
 export function createToolExecutor({ knowledge, orders, logger }) {
   const handlers = {
     buscar_informacion: ({ consulta }) => knowledge.search(consulta),
-    consultar_productos: ({ productos }) => orders.consultarProductos(productos),
+    consultar_productos: ({ productos }) => orders.consultarProductosConResumen(productos),
     preparar_pedido: ({ cliente, productos }, ctx) => orders.prepararPedido({ userId: ctx.userId, cliente, productos }),
     registrar_pedido: ({ cliente, productos }, ctx) =>
       orders.registrarPedido({
