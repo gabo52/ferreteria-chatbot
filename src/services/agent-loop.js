@@ -42,6 +42,10 @@ async function agentTurn({ llm, tools, executeTool, messages, ctx, maxToolCalls 
   const usage = { prompt_tokens: 0, completion_tokens: 0, llamadas: 0 };
   let draft = null;
   let registered = false;
+  // El borrador pendiente ya no representa lo que el cliente quiere: pidió un cambio que
+  // falló (preparar_pedido rechazado) o el registro falló por algo distinto de la falta
+  // de confirmación (cambio de precio, stock, datos distintos). No se vuelve a mostrar.
+  let staleDraft = false;
   let toolCalls = 0;
 
   for (;;) {
@@ -59,7 +63,7 @@ async function agentTurn({ llm, tools, executeTool, messages, ctx, maxToolCalls 
     if (!calls.length || sinHerramientas) {
       const text = message.content?.trim() ?? '';
       if (draft) return { text: ensureSummary(text, draft), trace, draft, usage };
-      const pendiente = registered ? null : pendingDraft;
+      const pendiente = registered || staleDraft ? null : pendingDraft;
       return { ...reshowPendingSummary(text, pendiente), trace, usage };
     }
 
@@ -76,6 +80,8 @@ async function agentTurn({ llm, tools, executeTool, messages, ctx, maxToolCalls 
         draft = null; // ya no hay resumen pendiente
         registered = true;
       }
+      if (r.name === 'preparar_pedido' && !r.result?.ok) staleDraft = true;
+      if (r.name === 'registrar_pedido' && !r.result?.ok && r.result?.motivo !== 'CONFIRMACION_PENDIENTE') staleDraft = true;
       conversation.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(r.result) });
     }
   }
@@ -91,8 +97,11 @@ export function ensureSummary(text, draft) {
   return [text, draft.resumen_texto, '¿Confirmas tu pedido?'].filter(Boolean).join('\n\n');
 }
 
-/** ¿La respuesta le pide al cliente que confirme? ("¿Confirmas el pedido?", "¿lo confirmamos?") */
-const asksConfirmation = (text) => /confirm/i.test(text);
+/**
+ * ¿La respuesta le PREGUNTA al cliente si confirma? ("¿Confirmas el pedido?", "¿Lo confirmamos?")
+ * Tiene que ser una pregunta: "te confirmo que hacemos delivery" no pide confirmar nada.
+ */
+const asksConfirmation = (text) => /¿[^¿?]*confirm[^¿?]*\?/i.test(text);
 
 /**
  * Pedido pendiente ya mostrado + el cliente preguntó otra cosa + el modelo pide confirmar

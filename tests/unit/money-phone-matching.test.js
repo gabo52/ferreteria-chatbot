@@ -62,6 +62,10 @@ describe('product-matching', () => {
     assert.deepEqual(tokenize('2 bolsas de cemento'), { required: ['cemento'], optional: ['bolsa'] });
     assert.deepEqual(tokenize('Cinta Métrica de 5 metros'), { required: ['cinta', 'metrica'], optional: ['metro'] });
     assert.deepEqual(tokenize('dos galones de pintura látex'), { required: ['pintura', 'latex'], optional: ['galon'] });
+    // stem('paquetes') = 'paquet': antes se volvía palabra obligatoria y no encontraba los clavos
+    assert.deepEqual(tokenize('2 paquetes de clavos'), { required: ['clavo'], optional: ['paquet'] });
+    assert.deepEqual(tokenize('un saco de cemento').required, ['cemento']);
+    assert.deepEqual(tokenize('3 latas de pintura').required, ['pintura']);
   });
 
   test('conserva medidas con dígitos ("1/2", "12w", "42.5", "14")', () => {

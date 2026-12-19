@@ -17,7 +17,18 @@ const STOPWORDS = new Set([
 ]);
 
 /** Ya en forma reducida (sin tilde, singular). */
-const UNIT_WORDS = new Set(['unidad', 'pieza', 'bolsa', 'caja', 'galon', 'par', 'kilo', 'kg', 'metro', 'paquete']);
+const UNIT_WORDS = new Set([
+  'unidad', 'pieza', 'bolsa', 'saco', 'caja', 'paquete', 'galon', 'lata', 'litro', 'par', 'kilo', 'kg', 'metro', 'rollo',
+]);
+
+/**
+ * ¿Es una palabra de unidad? Se compara la palabra original Y su forma sin plural:
+ * stem('paquetes') da 'paquet' (no 'paquete'), y sin esto "2 paquetes de clavos"
+ * exigía la palabra "paquet" y no encontraba los clavos.
+ */
+function isUnitWord(word, token) {
+  return UNIT_WORDS.has(token) || UNIT_WORDS.has(word) || (word.endsWith('s') && UNIT_WORDS.has(word.slice(0, -1)));
+}
 
 /** Minúsculas, sin tildes, comillas tipográficas como separador. */
 export function normalize(text) {
@@ -60,7 +71,7 @@ export function tokenize(text) {
     if (STOPWORDS.has(word)) continue;
     const token = stem(word);
     if (!isUseful(token)) continue;
-    (UNIT_WORDS.has(token) ? optional : required).add(token);
+    (isUnitWord(word, token) ? optional : required).add(token);
   }
   return { required: [...required], optional: [...optional] };
 }

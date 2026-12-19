@@ -28,7 +28,10 @@ const logger = createLogger({ level: config.logLevel, pretty: config.env === 'de
 const container = createContainer(config, logger);
 const app = createApp(container);
 
-const server = app.listen(config.port, () => {
+// Express 5 también llama a este callback con el error (p. ej. puerto ocupado): en ese caso
+// no se anuncia nada aquí; lo informa el manejador 'error' de abajo.
+const server = app.listen(config.port, (err) => {
+  if (err) return;
   logger.info(
     { port: config.port, model: config.openai.model, messenger: config.meta.enabled },
     `servidor escuchando en http://localhost:${config.port}`,

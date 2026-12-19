@@ -66,6 +66,18 @@ describe('logger', () => {
     assert.equal(cliente.nombre, '[REDACTADO]');
   });
 
+  test('oculta la consulta SQL que mysql2 adjunta a sus errores (lleva los valores del cliente)', () => {
+    const { logger, lineas } = capturar();
+    const sql = "INSERT INTO pending_questions (user_id, pregunta) VALUES (1, 'mi celular es 987654321')";
+    const err = Object.assign(new Error('Lock wait timeout exceeded'), { code: 'ER_LOCK_WAIT_TIMEOUT', sql });
+    logger.error({ err }, 'fallo');
+    logger.error({ err: new Error('envoltorio', { cause: err }) }, 'fallo envuelto');
+    const texto = JSON.stringify(lineas);
+    assert.equal(texto.includes('987654321'), false, texto);
+    assert.equal(lineas[0].err.code, 'ER_LOCK_WAIT_TIMEOUT', 'el código del error se conserva para depurar');
+    assert.equal(lineas[0].err.sql, '[REDACTADO]');
+  });
+
   test('NO oculta el nombre de un producto (se necesita para depurar)', () => {
     const { logger, lineas } = capturar();
     logger.info({ producto: { nombre: 'Martillo de uña' } });

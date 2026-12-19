@@ -142,7 +142,7 @@ export function createChatService({ repos, orderService, llm, tools, executeTool
         { role: 'system', content: getSystemPrompt() },
         {
           role: 'system',
-          content: buildContextMessage({ now: ahora, perfil, borrador: perfil?.pedido_en_curso, ultimoPedido, catalogo }),
+          content: buildContextMessage({ now: ahora, perfil, borrador: perfil?.pedido_en_curso, ultimoPedido, catalogo, lastAssistantMessageId }),
         },
         ...historial,
         { role: 'user', content: text },

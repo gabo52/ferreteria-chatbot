@@ -7,6 +7,9 @@ import pino from 'pino';
  * - Datos personales del cliente (Ley 29733): celular, dirección, nombre del
  *   cliente y el texto de los mensajes, en la raíz y hasta 3 niveles de
  *   anidación (p. ej. toolCall.args.cliente.celular).
+ * - err.sql: ante ciertos errores del servidor, mysql2 adjunta la consulta YA ARMADA con
+ *   los valores (texto del cliente, celular, dirección); el serializador de errores de pino
+ *   la copiaría tal cual. También se cubre cuando va como causa de otro error.
  * - El nombre de un PRODUCTO no se oculta: se necesita para depurar.
  *
  * pino no admite "cualquier profundidad", por eso se generan las rutas por nivel.
@@ -14,7 +17,7 @@ import pino from 'pino';
  * solo su longitud. Esta lista es la red de seguridad si alguien lo olvida.
  */
 const MAX_DEPTH = 3;
-const PII_KEYS = ['celular', 'direccion', 'texto', 'contenido', 'nombre_cliente', 'cliente.nombre'];
+const PII_KEYS = ['celular', 'direccion', 'texto', 'contenido', 'nombre_cliente', 'cliente.nombre', 'sql'];
 
 /** 'celular' -> ['celular', '*.celular', '*.*.celular', '*.*.*.celular'] */
 const atAnyDepth = (key) =>

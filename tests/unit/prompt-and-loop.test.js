@@ -77,9 +77,14 @@ describe('buildContextMessage', () => {
   });
 
   test('borrador vigente: incluye el resumen y si ya se mostró', () => {
-    const t = buildContextMessage({ now: ahora, borrador: borrador({ resumen_msg_id: 12 }) });
+    const t = buildContextMessage({ now: ahora, borrador: borrador({ resumen_msg_id: 12 }), lastAssistantMessageId: 12 });
     assert.match(t, /vence a las 11:00 a\. m\.; resumen mostrado en tu último mensaje: sí/);
     assert.match(t, /Total: S\/ 85\.50/);
+  });
+
+  test('borrador vigente: "no" si después del resumen el bot respondió otra cosa', () => {
+    const t = buildContextMessage({ now: ahora, borrador: borrador({ resumen_msg_id: 12 }), lastAssistantMessageId: 14 });
+    assert.match(t, /resumen mostrado en tu último mensaje: no/);
   });
 
   test('borrador vencido: no se muestra su resumen', () => {
@@ -195,6 +200,48 @@ describe('runAgentTurn', () => {
     assert.deepEqual(reshowPendingSummary('Entendido, lo dejamos ahí.', pendingDraft), { text: 'Entendido, lo dejamos ahí.', draft: null });
     assert.deepEqual(reshowPendingSummary('Ya está:\nResumen X\n¿Confirmas?', pendingDraft).draft, pendingDraft);
     assert.deepEqual(reshowPendingSummary('¿Confirmas?', null), { text: '¿Confirmas?', draft: null });
+  });
+
+  test('pedido pendiente: una AFIRMACIÓN con "confirmo" no vuelve a mostrar el resumen', () => {
+    const pendingDraft = { draft_id: 'd9', resumen_texto: 'Resumen X' };
+    for (const t of ['Sí, te confirmo que hacemos delivery a Surco.', 'Confirmado: atendemos hasta las 6.', 'Para confirmar tu pedido necesito tu dirección.']) {
+      assert.deepEqual(reshowPendingSummary(t, pendingDraft), { text: t, draft: null }, t);
+    }
+    for (const t of ['¿Confirmas el pedido?', 'Listo. ¿Lo confirmamos?', '¿Deseas confirmar tu pedido?']) {
+      assert.equal(reshowPendingSummary(t, pendingDraft).draft, pendingDraft, t);
+    }
+  });
+
+  test('pedido pendiente: si el cambio pedido FALLÓ, no se ofrece confirmar el resumen viejo', async () => {
+    // El cliente tenía 3 bolsas pendientes y pidió 4; preparar_pedido falla por stock.
+    const pendingDraft = { draft_id: 'd1', resumen_texto: 'Resumen: 3 bolsas' };
+    for (const [name, result] of [
+      ['preparar_pedido', { ok: false, motivo: 'STOCK_INSUFICIENTE' }],
+      ['registrar_pedido', { ok: false, motivo: 'NO_COINCIDE_CON_RESUMEN' }],
+      ['registrar_pedido', { ok: false, motivo: 'PRECIO_CAMBIO' }],
+    ]) {
+      const llm = fakeLlm([
+        { role: 'assistant', content: null, tool_calls: [llamada('c1', name, {})] },
+        texto('Solo nos quedan 4 bolsas. ¿Confirmas que te enviemos 4?'),
+      ]);
+      const r = await runAgentTurn({ llm, tools: [], executeTool: async (n) => ({ name: n, ok: false, ms: 1, result }), messages: [], ctx: {}, pendingDraft });
+      assert.equal(r.text.includes('3 bolsas'), false, `${name} ${result.motivo}`);
+      assert.equal(r.draft, null);
+    }
+  });
+
+  test('pedido pendiente: CONFIRMACION_PENDIENTE sí vuelve a mostrar el resumen (es la recuperación prevista)', async () => {
+    const pendingDraft = { draft_id: 'd1', resumen_texto: 'Resumen: 3 bolsas' };
+    const llm = fakeLlm([
+      { role: 'assistant', content: null, tool_calls: [llamada('c1', 'registrar_pedido', {})] },
+      texto('Antes de registrarlo, ¿confirmas este pedido?'),
+    ]);
+    const r = await runAgentTurn({
+      llm, tools: [], messages: [], ctx: {}, pendingDraft,
+      executeTool: async (n) => ({ name: n, ok: false, ms: 1, result: { ok: false, motivo: 'CONFIRMACION_PENDIENTE' } }),
+    });
+    assert.ok(r.text.includes('Resumen: 3 bolsas'));
+    assert.deepEqual(r.draft, pendingDraft);
   });
 
   test('pedido pendiente: tras registrarlo en el turno, no se vuelve a mostrar', async () => {
