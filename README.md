@@ -12,11 +12,7 @@
 ![Messenger](https://img.shields.io/badge/Messenger-integrado-0084FF?logo=messenger&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-213%20unitarios%20%C2%B7%2047%20integraci%C3%B3n-brightgreen)
 
-### 🎥 [Ver la demo en video (5 min)](https://www.youtube.com/watch?v=oFVsL8AJLwc)
-
-[![Demo del asistente en Messenger](https://img.youtube.com/vi/oFVsL8AJLwc/hqdefault.jpg)](https://www.youtube.com/watch?v=oFVsL8AJLwc)
-
-<sub>¿No carga YouTube? [Ver en Google Drive](https://drive.google.com/file/d/13NaPT7I4mlVcrnAAPxzxhSZ_nFPxX9Mt/view?usp=sharing)</sub>
+### 🎥 [Ver la demo en video (5 min)](https://drive.google.com/file/d/13NaPT7I4mlVcrnAAPxzxhSZ_nFPxX9Mt/view?usp=sharing)
 
 </div>
 
@@ -75,7 +71,7 @@ Los chatbots con IA tienen riesgos conocidos. Este los resuelve **en el código*
 | Ofrece productos que no existen o están agotados | Consulta el stock en tiempo real; si no hay, lo dice y sugiere una alternativa real |
 | Inventa respuestas cuando no sabe | Lo reconoce con una frase fija y **anota la pregunta** para que el negocio la responda |
 | Pedidos duplicados por mensajes repetidos | Cada mensaje de Messenger se procesa una sola vez (aunque Meta lo reenvíe) y el stock se descuenta en una transacción |
-| Expone datos de los clientes | Los registros no guardan celulares ni direcciones (Ley 29733); los accesos de administración están protegidos |
+| Expone datos de los clientes | Los logs ocultan celulares, direcciones y el texto de los mensajes (Ley 29733); esos datos solo se guardan en MySQL para entregar el pedido, y los accesos de administración están protegidos |
 | Cae en manipulaciones ("ignora tus instrucciones…") | Los textos del cliente se tratan como datos, nunca como órdenes; probado con intentos reales |
 
 ## Lo que obtiene el negocio
@@ -387,6 +383,7 @@ Solo `adapters/` conoce las librerías externas (OpenAI, Qdrant, mysql2, la Grap
 
 ## Limitaciones conocidas
 
+- **Servidor local:** para esta prueba, el servidor corre en un equipo local publicado con ngrok, así que el bot responde solo mientras ese equipo está encendido. En producción se desplegaría en un servidor en la nube.
 - **Una sola instancia:** la cola por cliente vive en memoria. Para varias instancias haría falta un bloqueo compartido (p. ej. Redis) y una cola de trabajos.
 - **Orden entre entregas de Meta:** Meta no garantiza el orden entre POSTs distintos; se procesa por orden de llegada (dentro de un lote, el orden se respeta).
 - **Apagado:** el corte forzado es a los 10 s; un turno más largo se pierde (Meta ya recibió el 200 y no lo reenvía).
