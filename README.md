@@ -12,6 +12,12 @@
 ![Messenger](https://img.shields.io/badge/Messenger-integrado-0084FF?logo=messenger&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-213%20unitarios%20%C2%B7%2047%20integraci%C3%B3n-brightgreen)
 
+### 🎥 [Ver la demo en video (5 min)](https://www.youtube.com/watch?v=oFVsL8AJLwc)
+
+[![Demo del asistente en Messenger](https://img.youtube.com/vi/oFVsL8AJLwc/hqdefault.jpg)](https://www.youtube.com/watch?v=oFVsL8AJLwc)
+
+<sub>¿No carga YouTube? [Ver en Google Drive](https://drive.google.com/file/d/13NaPT7I4mlVcrnAAPxzxhSZ_nFPxX9Mt/view?usp=sharing)</sub>
+
 </div>
 
 ---
