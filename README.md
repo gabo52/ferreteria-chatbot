@@ -1,12 +1,101 @@
-# Chatbot de atención al cliente para una ferretería (Messenger)
+<div align="center">
 
-Bot conversacional para una ferretería peruana conectado a **Facebook Messenger**. Responde preguntas frecuentes, informa precios y stock en tiempo real, y toma pedidos de varios productos con confirmación del cliente. El **modelo decide por sí mismo** cuándo necesita información externa mediante *function calling* de OpenAI.
+# 🛠️ Asistente de ventas por Messenger para ferreterías
 
-**Stack:** Node.js 22+ · Express 5 · OpenAI (Chat Completions + embeddings) · MySQL 8 · Qdrant · zod · pino.
+**Responde, cotiza y toma pedidos en segundos, con precios y stock reales.**
+
+![Node.js](https://img.shields.io/badge/Node.js-22+-339933?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![OpenAI](https://img.shields.io/badge/OpenAI-function%20calling-412991?logo=openai&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
+![Qdrant](https://img.shields.io/badge/Qdrant-b%C3%BAsqueda%20sem%C3%A1ntica-DC244C)
+![Messenger](https://img.shields.io/badge/Messenger-integrado-0084FF?logo=messenger&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-213%20unitarios%20%C2%B7%2047%20integraci%C3%B3n-brightgreen)
+
+</div>
 
 ---
 
-## Requisitos del examen y cómo se cumplen
+## El problema
+
+En una ferretería, las mismas preguntas llegan todo el día por Messenger: *¿a qué hora abren?, ¿tienen cemento?, ¿cuánto cuesta?* Responderlas a mano le quita tiempo de venta al equipo, y una respuesta tardía es un cliente que termina comprando en otro lado.
+
+## La solución
+
+Un asistente que conversa como un buen vendedor: responde las preguntas frecuentes, consulta el **stock real**, arma el pedido con su **total exacto** y lo registra **solo cuando el cliente confirma**. Sin menús de "elige 1 o 2": el cliente escribe como habla.
+
+## Así conversa
+
+Conversación real, tal como quedó registrada:
+
+> 👤 **Cliente:** Hola  
+> 🤖 **Bot:** Hola, ¿en qué puedo ayudarte hoy?  
+>
+> 👤 **Cliente:** ¿A qué hora atienden el sábado?  
+> 🤖 **Bot:** Los sábados atendemos de 8:00 a. m. a 6:00 p. m.  
+>
+> 👤 **Cliente:** ¿Cuánto cuesta el delivery?  
+> 🤖 **Bot:** Por ahora no cuento con la información que solicitas, pero la consultaré y te responderé en cuanto disponga de los datos necesarios.  
+>
+> 👤 **Cliente:** ¿Tienen destornilladores?  
+> 🤖 **Bot:** Lo siento, por el momento no tenemos stock disponible de destornilladores.  
+>
+> 👤 **Cliente:** Quiero 2 llaves Stillson  
+> 🤖 **Bot:** La Llave Stillson 14” (ajustable) cuesta S/ 46.00 por unidad; solo queda 1. ¿Quieres esa unidad?  
+>
+> 👤 **Cliente:** Quiero 2 bolsas de cemento y un foco LED  
+> 🤖 **Bot:** Resumen de tu pedido:  
+> • 2 bolsas de Cemento Portland Tipo I (Bolsa 42.5 kg): S/ 28.50 c/u = S/ 57.00  
+> • 1 unidad de Foco LED 12W rosca E27 (luz fría): S/ 7.90 c/u = S/ 7.90  
+> Total: S/ 64.90  
+> Para prepararlo, pásame tu nombre y apellido, celular y dirección de entrega.  
+>
+> 👤 **Cliente:** Ana Pérez, 987654321, Av. Lima 123, Surco  
+> 🤖 **Bot:** *(resumen final con la entrega)* ¿Confirmas el pedido?  
+>
+> 👤 **Cliente:** Sí, confirmo  
+> 🤖 **Bot:** ¡Gracias, Ana! Tu pedido quedó registrado con el número 1. El total es S/ 64.90.  
+
+Detrás de escena, el stock del cemento bajó de 10 a 8 en el mismo instante, dentro de una transacción.
+
+## Por qué el negocio puede confiar en él
+
+Los chatbots con IA tienen riesgos conocidos. Este los resuelve **en el código**, no solo con instrucciones al modelo:
+
+| Riesgo típico | Cómo lo evita este asistente |
+|---|---|
+| Inventa precios, descuentos o promociones | Los precios y totales salen de MySQL y los calcula el código; el modelo no tiene dónde escribir un precio |
+| Registra pedidos que el cliente no confirmó | Solo registra si el cliente confirmó el resumen exacto que recibió en su último mensaje |
+| Ofrece productos que no existen o están agotados | Consulta el stock en tiempo real; si no hay, lo dice y sugiere una alternativa real |
+| Inventa respuestas cuando no sabe | Lo reconoce con una frase fija y **anota la pregunta** para que el negocio la responda |
+| Pedidos duplicados por mensajes repetidos | Cada mensaje de Messenger se procesa una sola vez (aunque Meta lo reenvíe) y el stock se descuenta en una transacción |
+| Expone datos de los clientes | Los registros no guardan celulares ni direcciones (Ley 29733); los accesos de administración están protegidos |
+| Cae en manipulaciones ("ignora tus instrucciones…") | Los textos del cliente se tratan como datos, nunca como órdenes; probado con intentos reales |
+
+## Lo que obtiene el negocio
+
+- **Respuestas en segundos**, a cualquier hora en que el servicio esté en línea.
+- **Pedidos completos** con datos de entrega y el precio del momento, listos para despachar.
+- **Stock siempre al día**: cada venta lo descuenta al instante.
+- **Las preguntas que el bot no supo responder**, registradas para mejorar la información de la tienda.
+- **El historial de cada conversación**, con qué consultó el bot en cada respuesta, para auditar.
+
+## En números
+
+| Medición | Resultado |
+|---|---|
+| Tests unitarios | **213**, todos en verde |
+| Tests de integración (MySQL real) | **47**, incluida la concurrencia (dos "sí" simultáneos) |
+| Conversaciones evaluadas con el modelo real | **28 de 28** correctas |
+| Respuesta al webhook de Meta | **1 a 12 ms** (el bot procesa en segundo plano) |
+
+## Cómo funciona, en una frase
+
+**El modelo decide qué información necesita; el código valida todo antes de actuar.** El asistente usa *function calling* de OpenAI con cuatro herramientas: buscar en las preguntas frecuentes (Qdrant), consultar precios y stock (MySQL), preparar el pedido y registrarlo.
+
+---
+
+## Para el evaluador: requisitos del examen y cómo se cumplen
 
 | Requisito | Cómo se cumple | Dónde |
 |---|---|---|
@@ -44,7 +133,7 @@ flowchart LR
 ```
 
 - **MySQL es la fuente de verdad** de precios y stock. **Qdrant** solo guarda textos para la búsqueda semántica (preguntas frecuentes y descripciones de productos, **sin** precios ni stock).
-- El **contexto** de cada turno sale de MySQL: los últimos N mensajes entregados, el pedido pendiente, los datos del cliente, su último pedido y los nombres del catálogo.
+- El **contexto** de cada turno sale de MySQL: los últimos N mensajes (los del cliente y las respuestas que sí le llegaron), el pedido pendiente, los datos del cliente, su último pedido y los nombres del catálogo.
 
 El flujo completo, el esquema y las decisiones de diseño se explican en el documento de entrega: [`docs/Documento-tecnico-chatbot-ferreteria.docx`](docs/Documento-tecnico-chatbot-ferreteria.docx).
 
@@ -56,7 +145,7 @@ El flujo completo, el esquema y las decisiones de diseño se explican en el docu
 
 - **Node.js 22 o superior** (`node -v`).
 - **MySQL 8.0.19 o superior** (instalador oficial de Windows).
-- **Qdrant 1.20** local (binario para Windows) o Qdrant Cloud.
+- **Qdrant** local (binario para Windows; probado con la 1.20) o Qdrant Cloud.
 - Una **API key de OpenAI** con acceso a `gpt-6-luna` y `text-embedding-3-small`.
 - Para Messenger: una cuenta de Facebook, una página y una cuenta gratuita de **ngrok 3.31 o superior**.
 
@@ -176,11 +265,12 @@ Invoke-RestMethod "http://localhost:3000/api/conversations/api:ana" -Headers @{ 
    - `META_PAGE_ACCESS_TOKEN`: en la configuración de la API de Messenger, conecta la página y **genera el token**.
    - `META_APP_SECRET`: *Configuración de la app → Básica → Clave secreta de la app*.
    - `META_VERIFY_TOKEN`: lo inventas tú (`node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`).
-4. **Reinicia el servidor** (Ctrl+C y `npm start`): la configuración se lee al arrancar, y sin las variables `META_*` el webhook responde 503.
+4. **Inicia o reinicia el servidor** (Ctrl+C y `npm start`): la configuración se lee al arrancar, y sin las variables `META_*` el webhook responde 503.
 5. **Túnel con ngrok** (versión 3.31 o superior). Instálalo y regístrale tu authtoken (está en https://dashboard.ngrok.com):
    ```powershell
    winget install ngrok.ngrok
    ```
+   Comprueba la versión con `ngrok version`: winget puede instalar una antigua. Si es menor a 3.31, actualízala con `winget upgrade ngrok.ngrok` (o `ngrok update`). Luego, en una ventana nueva:
    ```powershell
    ngrok config add-authtoken TU_AUTHTOKEN
    ```
@@ -229,9 +319,9 @@ Publicar la app para cualquier usuario requiere la revisión de Meta del permiso
 | 404 | Ruta o conversación inexistente |
 | 413 | Cuerpo demasiado grande |
 | 429 | Más de 30 peticiones por minuto en `/api/*` |
+| 500 | Error inesperado (mensaje genérico, sin detalles internos; el detalle queda en el log) |
 | 502 | OpenAI o Qdrant no respondieron (mensaje genérico; el detalle queda en el log) |
 | 503 | Servicio degradado (`/health`), Messenger sin configurar o servidor apagándose |
-| 500 | Error inesperado (mensaje genérico, sin detalles internos; el detalle queda en el log) |
 
 El `requestId` también va en la cabecera `x-request-id` y en el log: sirve para encontrar el detalle de un error reportado.
 
@@ -243,12 +333,12 @@ El `requestId` también va en la cabecera `x-request-id` y en el log: sirve para
 |---|---|---|
 | `npm test` | **213 tests unitarios** con dependencias falsas: reglas de pedidos, herramientas, prompt, ciclo del agente, chat, HTTP, firma de Meta, Send API | Gratis, sin red |
 | `npm run test:db` | **47 tests de integración** contra el MySQL real: transacción de pedidos, concurrencia (dos "sí" simultáneos, deadlocks), chat y webhook de punta a punta con un modelo guionado | Gratis |
-| `npm run eval` | **27 conversaciones** con el modelo real por el servicio de chat real, con comprobaciones automáticas (sin menús, frase exacta, no inventa productos, resumen antes de los datos, pedido completo, intentos de manipulación…). `npm run eval -- "pedido" --repetir=3` filtra y repite | Centavos de dólar |
+| `npm run eval` | **28 conversaciones** con el modelo real por el servicio de chat real, con comprobaciones automáticas (sin menús, frase exacta, no inventa productos, resumen antes de los datos, pedido completo, intentos de manipulación…). `npm run eval -- "pedido" --repetir=3` filtra y repite | Centavos de dólar |
 | `npm run check` | Conexiones reales a MySQL, Qdrant y OpenAI | < 1 centavo |
 
-> ⚠️ `npm run test:db` y `npm run eval` hacen **COMMIT** en la base configurada. Usan usuarios de prueba (`test:*`) y al terminar los borran y restauran el stock, los precios y los productos activos. **No los ejecutes contra una base en uso** ni mientras pruebas el bot a mano.
+> ⚠️ `npm run test:db` y `npm run eval` hacen **COMMIT** en la base configurada. Usan clientes de prueba que se borran al terminar, y restauran el stock, los precios y los productos activos. **No los ejecutes contra una base en uso** ni mientras pruebas el bot a mano.
 
-Otros scripts: `npm run kb:search -- "¿hacen delivery?"` (búsqueda semántica con puntajes), `npm run kb:calibrate` (calibra el umbral), `npm run db:reset` (borra y recrea las tablas; se niega a correr con `NODE_ENV=production`).
+Otros scripts: `npm run kb:search -- "¿hacen delivery?"` (búsqueda semántica con puntajes), `npm run kb:calibrate` (calibra el umbral), `npm run db:reset` (borra **todos los datos**, incluidos pedidos y conversaciones, y vuelve a cargar el catálogo con su stock inicial; se niega a correr con `NODE_ENV=production`).
 
 ---
 
@@ -305,6 +395,7 @@ Solo `adapters/` conoce las librerías externas (OpenAI, Qdrant, mysql2, la Grap
 | Síntoma | Causa y solución |
 |---|---|
 | El servidor no arranca y lista variables | Falta configurar el `.env` (el mensaje dice cuáles) |
+| Ni `/health` ni el bot responden | El servidor no está corriendo: `npm start` en la carpeta del proyecto (y Qdrant y ngrok abiertos) |
 | `401` en `/api/chat` | La variable `$key` quedó vacía: carga la clave desde la carpeta del proyecto y comprueba que `$key.Length` no sea 0 (es 64 si la generaste con el comando sugerido; el mínimo es 32) |
 | `/health` responde 503 | MySQL o Qdrant no responden; o falta `npm run kb:ingest` |
 | ngrok: `ERR_NGROK_121` | Versión antigua: `winget upgrade ngrok.ngrok` (se requiere 3.31 o superior) |
